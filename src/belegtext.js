@@ -6,7 +6,8 @@
  * Textebene blendet sie nicht ein. Belegtext hängt sich in beide Zeichenwege ein, weiß dadurch
  * exakt, was in welchem Canvas liegt, und legt einen unsichtbaren Textlayer darüber:
  *   - digitale PDFs: die im PDF enthaltene Textebene (pdf.js TextLayer)
- *   - gescannte PDFs und Seitenbilder: lokale Texterkennung mit Tesseract (WebAssembly)
+ *   - gescannte PDFs und Seitenbilder: lokale Texterkennung mit Tesseract (WebAssembly) in
+ *     einem unsichtbaren Frame der Erweiterung (src/ocr.html)
  *
  * Keine Netzwerkzugriffe außerhalb der Erweiterung, keine Telemetrie.
  * Inoffiziell, keine Verbindung zur DATEV eG.
@@ -26,8 +27,14 @@
   const IMAGE_OCR_UPSCALE = 3;
   const OCR_MAX_SIDE = 4200;
   const IMAGE_CACHE_SIZE = 50;
+  /* Der Texterkennungs-Frame meldet sich nach dem Laden sofort. Bleibt das aus, ist er blockiert. */
+  const OCR_FRAME_TIMEOUT_MS = 15000;
+  /* Erste Seite einer Sitzung inklusive Laden von Tesseract und Sprachmodell: einige Sekunden.
+     Bricht Tesseract im Worker ab (z. B. WebAssembly gesperrt), kommt nie eine Antwort. */
+  const OCR_TIMEOUT_MS = 120000;
+  const STATUS_ERROR_MS = 5000;
 
-  const warn = (...args) => console.warn('[Belegtext]', ...args);
+  const warn = (...args) => console.warn('[Belegtext]', ...args.map((a) => (a instanceof Error ? a.message : a)));
 
   /** Canvas -> zuletzt gestarteter Renderauftrag des Viewers */
   const renders = new WeakMap();
@@ -222,9 +229,12 @@
     let lines;
     try {
       lines = job.kind === 'pdf' ? await recognizePdfPage(job.page, job.rotation) : await recognizeImage(job.image);
-    } finally {
-      status.remove();
+    } catch (err) {
+      status.textContent = 'Texterkennung fehlgeschlagen';
+      setTimeout(() => status.remove(), STATUS_ERROR_MS);
+      throw err;
     }
+    status.remove();
     if (renders.get(canvas) !== job) return;
     renderOcrLayer(createLayer(host, 1), lines, canvas.clientWidth, canvas.clientHeight);
   }
@@ -310,31 +320,80 @@
   /* 3. Texterkennung für Seiten ohne Textebene                          */
   /* ------------------------------------------------------------------ */
 
-  let ocrWorkerPromise;
+  /*
+   * Tesseract braucht einen Web Worker. Die CSP der neuen Belegansicht (duo-belege) erlaubt Worker
+   * nur von *.datev.de – Blob-Worker und Worker aus der Erweiterung sind dort gesperrt. Die
+   * Erkennung läuft deshalb in src/ocr.html, eingebettet als unsichtbarer Frame mit dem Ursprung
+   * der Erweiterung. Das Seitenbild geht als ImageBitmap über einen MessageChannel dorthin.
+   */
+  /*
+   * DUo entfernt den Frame gelegentlich kurz nach dem Laden wieder aus der Seite (live beobachtet,
+   * Auslöser unbekannt). Ein MutationObserver merkt das; offene Aufträge gehen dann an einen
+   * neuen Frame.
+   */
+  class FrameEntfernt extends Error {}
+  const OCR_VERSUCHE = 3;
 
-  function ocrWorker() {
-    ocrWorkerPromise ??= (async () => {
-      const base = `${extensionBase()}vendor/`;
-      await loadScript(`${base}tesseract.min.js`);
-      return window.Tesseract.createWorker('deu', 1 /* LSTM */, {
-        workerPath: `${base}worker.min.js`,
-        corePath: `${base}core`,
-        langPath: `${base}lang`,
-        cacheMethod: 'none',
-        gzip: true,
-      });
-    })();
-    return ocrWorkerPromise;
-  }
+  /** Aktueller Frame: { frame, ready: Promise<MessagePort>, fail(err) }; null, solange keiner läuft. */
+  let ocrConnection = null;
+  let ocrRequestId = 0;
+  /** id -> { resolve, reject } offener Aufträge an den aktuellen Frame */
+  const ocrRequests = new Map();
 
-  function loadScript(src) {
-    return new Promise((resolve, reject) => {
-      const script = document.createElement('script');
-      script.src = src;
-      script.onload = resolve;
-      script.onerror = () => reject(new Error(`Konnte ${src} nicht laden`));
-      document.head.appendChild(script);
+  const frameObserver = new MutationObserver(() => {
+    if (ocrConnection && !ocrConnection.frame.isConnected) {
+      ocrConnection.fail(new FrameEntfernt('Texterkennungs-Frame wurde aus der Seite entfernt'));
+    }
+  });
+
+  /** Frame einbetten und warten, bis src/ocr.js auf dem MessageChannel „bereit“ meldet. */
+  function ocrPort() {
+    if (ocrConnection) return ocrConnection.ready;
+
+    const url = `${extensionBase()}src/ocr.html`;
+    const frame = document.createElement('iframe');
+    frame.hidden = true;
+    frame.style.display = 'none';
+    frame.setAttribute('aria-hidden', 'true');
+    const { port1, port2 } = new MessageChannel();
+    const connection = { frame };
+    connection.ready = new Promise((resolve, reject) => {
+      const timer = setTimeout(
+        () => connection.fail(new Error(`Texterkennungs-Frame ${url} meldet sich nicht (blockiert?)`)),
+        OCR_FRAME_TIMEOUT_MS,
+      );
+      /* Frame aufgeben: offene Aufträge scheitern, der nächste Auftrag baut einen neuen Frame. */
+      connection.fail = (err) => {
+        if (ocrConnection !== connection) return;
+        ocrConnection = null;
+        clearTimeout(timer);
+        port1.close();
+        frame.remove();
+        reject(err);
+        for (const request of ocrRequests.values()) request.reject(err);
+        ocrRequests.clear();
+      };
+      port1.onmessage = ({ data }) => {
+        if (data.bereit) {
+          clearTimeout(timer);
+          resolve(port1);
+          return;
+        }
+        const request = ocrRequests.get(data.id);
+        if (!request) return; // nach Zeitüberschreitung verworfen
+        ocrRequests.delete(data.id);
+        if (data.error) request.reject(new Error(`Texterkennung: ${data.error}`));
+        else request.resolve(data.lines);
+      };
     });
+    connection.ready.catch(() => {}); // Fehler kommen über die Aufrufer an
+    ocrConnection = connection;
+
+    frame.onload = () => frame.contentWindow.postMessage('belegtext-ocr', new URL(url).origin, [port2]);
+    frame.src = url;
+    document.documentElement.appendChild(frame);
+    frameObserver.observe(document.documentElement, { childList: true });
+    return connection.ready;
   }
 
   /** Gescannte PDF-Seite: in 300 dpi rendern und erkennen. */
@@ -383,29 +442,30 @@
 
   /** Ergebnis: Zeilen mit Wörtern, Koordinaten relativ zur Seite im Bereich 0..1. */
   async function ocr(canvas) {
-    const worker = await ocrWorker();
-    const { data } = await worker.recognize(canvas, {}, { blocks: true });
-
-    const w = canvas.width;
-    const h = canvas.height;
-    const lines = [];
-    for (const block of data.blocks ?? []) {
-      for (const paragraph of block.paragraphs) {
-        for (const line of paragraph.lines) {
-          // Filterregeln in src/pruefung.js, gemessen mit test/ocr-messung.mjs
-          const words = BelegtextPruefung.ocrLineWords(line.words)
-            .map((word) => ({
-              text: word.text,
-              x0: word.bbox.x0 / w,
-              x1: word.bbox.x1 / w,
-              y0: word.bbox.y0 / h,
-              y1: word.bbox.y1 / h,
-            }));
-          if (words.length) lines.push(words);
-        }
+    for (let versuch = 1; ; versuch++) {
+      try {
+        return await ocrRequest(canvas);
+      } catch (err) {
+        if (!(err instanceof FrameEntfernt) || versuch === OCR_VERSUCHE) throw err;
+        warn(err, '– neuer Versuch');
       }
     }
-    return lines;
+  }
+
+  async function ocrRequest(canvas) {
+    const [port, bitmap] = await Promise.all([ocrPort(), createImageBitmap(canvas)]);
+    const id = ++ocrRequestId;
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        ocrRequests.delete(id);
+        reject(new Error(`Texterkennung ohne Ergebnis nach ${OCR_TIMEOUT_MS / 1000} s`));
+      }, OCR_TIMEOUT_MS);
+      ocrRequests.set(id, {
+        resolve: (lines) => { clearTimeout(timer); resolve(lines); },
+        reject: (err) => { clearTimeout(timer); reject(err); },
+      });
+      port.postMessage({ id, bitmap }, [bitmap]);
+    });
   }
 
   const measureContext = document.createElement('canvas').getContext('2d');

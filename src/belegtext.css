@@ -56,6 +56,12 @@
 }
 
 /* DATEVs eigene Erkennungskästen (grün/orange) bleiben über dem Textlayer bedienbar. */
+/* Eigene Stapelebene für die Seite: Textlayer (z-index 5), DATEVs Kästen (6) und Hinweis (7) bleiben
+   unter Bedienelementen, die DUo über das Bild legt – etwa den Pfeilen zum nächsten Beleg beim Zoomen. */
+.canvas-with-overlays {
+  isolation: isolate;
+}
+
 .canvas-with-overlays .ocr-wrapper:not(.ocr-no-text) {
   z-index: 6;
 }

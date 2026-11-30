@@ -1,16 +1,18 @@
 {
   "name": "belegtext",
   "private": true,
-  "description": "Entwicklungswerkzeuge für Belegtext: Tests und Messung der Texterkennung. Nicht Teil des Store-Pakets.",
+  "description": "Entwicklungswerkzeuge für Belegtext: Tests, Messung der Texterkennung und Test in beiden DUo-Ansichten. Nicht Teil des Store-Pakets.",
   "license": "MIT",
   "type": "module",
   "scripts": {
     "test": "node --test test/*.test.mjs",
-    "messen": "node test/ocr-messung.mjs"
+    "messen": "node test/ocr-messung.mjs",
+    "ansichten": "node test/ansichten.mjs"
   },
   "devDependencies": {
     "@napi-rs/canvas": "0.1.100",
     "pdfjs-dist": "5.4.54",
+    "playwright": "1.63.0",
     "tesseract.js": "7.0.0"
   }
 }

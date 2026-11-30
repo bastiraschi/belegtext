@@ -44,7 +44,7 @@ Formularlinien, Kästchen und Flecken werden herausgefiltert; Zeichenketten, die
 - **Keine Übertragung von Belegdaten.** Gearbeitet wird mit dem, was der DATEV-Viewer ohnehin geladen hat. Texterkennung und Sprachmodell sind in der Erweiterung enthalten – Belegdaten verlassen den Rechner nicht.
 - **Anleitung und Feedback.** Einmalig nach der Installation öffnet sich die [Anleitung auf rasch.finance](https://rasch.finance/belegtext/start/), beim Entfernen eine kurze Feedbackseite. Das Popup am Symbol öffnet auf Klick dieselbe Feedbackseite in einem neuen Tab; abgeschickt wird erst dort. Übergeben werden nur Versionsnummer und gewählte Kategorie. Sonst öffnet oder sendet die Erweiterung nichts.
 - **Keine Telemetrie, keine externen Dienste, kein nachgeladener Code.**
-- **Nachprüfbar:** Die eigene Logik steht vollständig in `src/belegtext.js` (rund 630 Zeilen, kommentiert), `src/pruefung.js` (Filterregeln der Texterkennung und Prüfziffern, rund 160 Zeilen), `src/bridge.js` (eine Zeile), `src/auswahlsuche.js` (Suchfeld in Auswahllisten, rund 100 Zeilen), `src/background.js` (Anleitung und Feedbackseite, rund 10 Zeilen) und `src/popup.js` (Popup am Symbol, rund 25 Zeilen). Jede Store-Version entspricht einem Git-Tag in diesem Repository.
+- **Nachprüfbar:** Die eigene Logik steht vollständig in `src/belegtext.js` (rund 630 Zeilen, kommentiert), `src/pruefung.js` (Filterregeln der Texterkennung und Prüfziffern, rund 160 Zeilen), `src/bridge.js` (eine Zeile), `src/ocr.js` (Texterkennung im unsichtbaren Frame der Erweiterung, rund 80 Zeilen), `src/auswahlsuche.js` (Suchfeld in Auswahllisten, rund 100 Zeilen), `src/background.js` (Anleitung und Feedbackseite, rund 10 Zeilen) und `src/popup.js` (Popup am Symbol, rund 25 Zeilen). Jede Store-Version entspricht einem Git-Tag in diesem Repository.
 
 Datenschutzerklärung: [PRIVACY.md](PRIVACY.md)
 
@@ -88,6 +88,7 @@ Für Tests und Messungen (nicht Teil des Store-Pakets) einmal `npm install`, dan
 
 - `npm test` prüft die Regeln aus `src/pruefung.js` (Filter, IBAN, USt-IdNr.).
 - `npm run messen` lässt die Musterrechnung in fünf Varianten durch dieselbe Texterkennung wie die Erweiterung laufen (Scan-PDF in 300 dpi, schief, schlechter Scan, Seitenbild eines Scans, Seitenbild eines digitalen PDFs) und zählt erkannte Felder und Fehlwörter. `-- --details` zeigt fehlende Felder, Fehlwörter und verworfene Wörter. Erwartete Werte: `test/korpus/musterrechnung.json`.
+- `npm run ansichten` lädt die Erweiterung in Chromium und bedient sie mit der Maus (Doppelklick, Ziehen, Strg+C, Prüfziffern, DATEV-Kasten) auf digitalem PDF, Scan und Seitenbild in beiden Belegansichten: der neuen (`duo-belege`, Viewer im Shadow DOM, mit der Sicherheitsrichtlinie von DUo) und der bisherigen (`duo-belegbildanzeige`). Einmalig vorher `npx playwright install chromium`.
 
 Änderungen an der Texterkennung nur übernehmen, wenn die Messung nicht schlechter wird. Nur Musterbelege verwenden, nie echte Belege.
 

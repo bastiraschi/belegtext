@@ -1,5 +1,13 @@
 # Änderungen
 
+## 1.3.1 – 2026-11-30
+
+- Texterkennung für Scans und Seitenbilder läuft wieder in der neuen Belegansicht (`duo-belege.apps.datev.de`). Die Seite lässt dort keine Hintergrundprozesse (Web Worker) der Erweiterung zu; die Erkennung läuft deshalb jetzt in einem unsichtbaren Frame der Erweiterung (`src/ocr.html`). Weiterhin lokal, ohne Netzwerkzugriff, keine neue Berechtigung
+- Freigegeben für die DATEV-Seiten ist nur noch `src/ocr.html` statt des ganzen Ordners `vendor/`
+- Texterkennung bleibt nicht mehr bei „Texterkennung …“ hängen: Entfernt DUo den unsichtbaren Frame, startet Belegtext einen neuen; scheitert die Erkennung, steht kurz „Texterkennung fehlgeschlagen“ da
+- Beim Zoomen lassen sich die Pfeile zum nächsten und vorigen Beleg wieder anklicken; der Textlayer lag bisher darüber
+- Neuer Test `npm run ansichten`: bedient die Erweiterung in beiden Belegansichten (neu und bisher) auf digitalem PDF, Scan und Seitenbild
+
 ## 1.3.0 – 2026-11-22
 
 - Auswahllisten mit Suchfeld in den Belegdetails (z. B. „Geschäftspartner“): Beim Öffnen steht der Cursor direkt im Suchfeld, man kann sofort lostippen. Pfeiltasten markieren einen Treffer, Enter wählt ihn, Escape schließt die Liste. Bisher musste man erst ins Suchfeld klicken, und die Pfeiltasten wirkten dort nicht
