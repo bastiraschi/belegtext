@@ -326,24 +326,53 @@
    * Erkennung läuft deshalb in src/ocr.html, eingebettet als unsichtbarer Frame mit dem Ursprung
    * der Erweiterung. Das Seitenbild geht als ImageBitmap über einen MessageChannel dorthin.
    */
-  let ocrPortPromise;
+  /*
+   * DUo entfernt den Frame gelegentlich kurz nach dem Laden wieder aus der Seite (live beobachtet,
+   * Auslöser unbekannt). Ein MutationObserver merkt das; offene Aufträge gehen dann an einen
+   * neuen Frame.
+   */
+  class FrameEntfernt extends Error {}
+  const OCR_VERSUCHE = 3;
+
+  /** Aktueller Frame: { frame, ready: Promise<MessagePort>, fail(err) }; null, solange keiner läuft. */
+  let ocrConnection = null;
   let ocrRequestId = 0;
+  /** id -> { resolve, reject } offener Aufträge an den aktuellen Frame */
   const ocrRequests = new Map();
+
+  const frameObserver = new MutationObserver(() => {
+    if (ocrConnection && !ocrConnection.frame.isConnected) {
+      ocrConnection.fail(new FrameEntfernt('Texterkennungs-Frame wurde aus der Seite entfernt'));
+    }
+  });
 
   /** Frame einbetten und warten, bis src/ocr.js auf dem MessageChannel „bereit“ meldet. */
   function ocrPort() {
-    ocrPortPromise ??= new Promise((resolve, reject) => {
-      const url = `${extensionBase()}src/ocr.html`;
-      const frame = document.createElement('iframe');
-      frame.hidden = true;
-      frame.style.display = 'none';
-      frame.setAttribute('aria-hidden', 'true');
-      const { port1, port2 } = new MessageChannel();
-      const timer = setTimeout(() => {
+    if (ocrConnection) return ocrConnection.ready;
+
+    const url = `${extensionBase()}src/ocr.html`;
+    const frame = document.createElement('iframe');
+    frame.hidden = true;
+    frame.style.display = 'none';
+    frame.setAttribute('aria-hidden', 'true');
+    const { port1, port2 } = new MessageChannel();
+    const connection = { frame };
+    connection.ready = new Promise((resolve, reject) => {
+      const timer = setTimeout(
+        () => connection.fail(new Error(`Texterkennungs-Frame ${url} meldet sich nicht (blockiert?)`)),
+        OCR_FRAME_TIMEOUT_MS,
+      );
+      /* Frame aufgeben: offene Aufträge scheitern, der nächste Auftrag baut einen neuen Frame. */
+      connection.fail = (err) => {
+        if (ocrConnection !== connection) return;
+        ocrConnection = null;
+        clearTimeout(timer);
+        port1.close();
         frame.remove();
-        ocrPortPromise = undefined; // nächster Versuch beim nächsten Beleg
-        reject(new Error(`Texterkennungs-Frame ${url} meldet sich nicht (blockiert?)`));
-      }, OCR_FRAME_TIMEOUT_MS);
+        reject(err);
+        for (const request of ocrRequests.values()) request.reject(err);
+        ocrRequests.clear();
+      };
       port1.onmessage = ({ data }) => {
         if (data.bereit) {
           clearTimeout(timer);
@@ -356,11 +385,15 @@
         if (data.error) request.reject(new Error(`Texterkennung: ${data.error}`));
         else request.resolve(data.lines);
       };
-      frame.onload = () => frame.contentWindow.postMessage('belegtext-ocr', new URL(url).origin, [port2]);
-      frame.src = url;
-      document.documentElement.appendChild(frame);
     });
-    return ocrPortPromise;
+    connection.ready.catch(() => {}); // Fehler kommen über die Aufrufer an
+    ocrConnection = connection;
+
+    frame.onload = () => frame.contentWindow.postMessage('belegtext-ocr', new URL(url).origin, [port2]);
+    frame.src = url;
+    document.documentElement.appendChild(frame);
+    frameObserver.observe(document.documentElement, { childList: true });
+    return connection.ready;
   }
 
   /** Gescannte PDF-Seite: in 300 dpi rendern und erkennen. */
@@ -409,6 +442,17 @@
 
   /** Ergebnis: Zeilen mit Wörtern, Koordinaten relativ zur Seite im Bereich 0..1. */
   async function ocr(canvas) {
+    for (let versuch = 1; ; versuch++) {
+      try {
+        return await ocrRequest(canvas);
+      } catch (err) {
+        if (!(err instanceof FrameEntfernt) || versuch === OCR_VERSUCHE) throw err;
+        warn(err, '– neuer Versuch');
+      }
+    }
+  }
+
+  async function ocrRequest(canvas) {
     const [port, bitmap] = await Promise.all([ocrPort(), createImageBitmap(canvas)]);
     const id = ++ocrRequestId;
     return new Promise((resolve, reject) => {

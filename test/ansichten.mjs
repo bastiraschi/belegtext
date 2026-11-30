@@ -9,7 +9,8 @@
  * Je Ansicht drei Belegarten: digitales PDF (Textebene), gescanntes PDF (Texterkennung) und
  * Seitenbild per drawImage (Texterkennung). Auf jeder laufen dieselben Bedienschritte mit echter
  * Maus: Doppelklick auf die Rechnungsnummer, Ziehen über die IBAN (Prüfziffer), Doppelklick auf
- * die USt-IdNr. (Prüfziffer), Strg+C, Doppelklick auf einen DATEV-Erkennungskasten. Geprüft wird der Kopier-Hinweis; er entsteht im
+ * die USt-IdNr. (Prüfziffer), Strg+C, Doppelklick auf einen DATEV-Erkennungskasten, Klick auf
+ * einen Pfeil, den DUo über das Bild legt. Geprüft wird der Kopier-Hinweis; er entsteht im
  * copy-Handler aus dem Text, der in der Zwischenablage landet.
  *
  * Neue Features bekommen hier einen eigenen Schritt in SCHRITTE – dann laufen sie automatisch
@@ -32,8 +33,8 @@ const CSP_NEU = "default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-uns
   + "style-src 'self' *.datev.de 'unsafe-inline'; font-src 'self' *.datev.de";
 
 const ANSICHTEN = [
-  { name: 'neu (duo-belege, Shadow DOM, CSP)', origin: 'https://duo-belege.apps.datev.de', shadow: true, csp: CSP_NEU },
-  { name: 'bisher (duo-belegbildanzeige)', origin: 'https://duo-belegbildanzeige.apps.datev.de', shadow: false, csp: null },
+  { name: 'neu (duo-belege, Shadow DOM, CSP)', origin: 'https://duo-belege.apps.datev.de', shadow: true, csp: CSP_NEU, frameEntfernen: true },
+  { name: 'bisher (duo-belegbildanzeige)', origin: 'https://duo-belegbildanzeige.apps.datev.de', shadow: false, csp: null, frameEntfernen: false },
 ];
 const FAELLE = ['digital', 'scan', 'bild'];
 
@@ -46,6 +47,8 @@ const SCHRITTE = [
   { name: 'Strg+C', aktion: 'strg-c', hinweis: 'USt-IdNr.-Prüfziffer falsch – Kopiert: DE123456789' },
   // DATEVs grüner Erkennungskasten liegt über dem Layer; Doppelklick kopiert seinen Wert.
   { name: 'Doppelklick DATEV-Kasten', aktion: 'kasten', hinweis: 'Kopiert: KASTEN-4711' },
+  // DUos Pfeile über dem Bild müssen über dem Textlayer liegen und klickbar bleiben.
+  { name: 'Klick auf Pfeil über dem Bild', aktion: 'pfeil' },
 ];
 
 /* Im Browser: Bildschirmposition von erstem und letztem Zeichen eines Musters im Layer. */
@@ -75,6 +78,17 @@ function positionImLayer(muster) {
 }
 
 async function schritt(page, s) {
+  if (s.aktion === 'pfeil') {
+    const pos = await page.evaluate(() => {
+      const host = document.getElementById('viewer');
+      const r = (host.shadowRoot ?? host).querySelector('#pfeil').getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    });
+    await page.mouse.click(pos.x, pos.y);
+    const klicks = await page.evaluate(() => window.pfeilKlicks);
+    if (klicks !== 1) throw new Error(`${s.name}: Pfeil hat ${klicks} Klicks bekommen statt 1`);
+    return;
+  }
   await page.evaluate(() => document.querySelector('.belegtext-toast')?.classList.remove('belegtext-toast--visible'));
   if (s.aktion === 'strg-c') {
     await page.keyboard.press('Control+C');
@@ -112,9 +126,19 @@ const files = {
 };
 
 /* Nachbildung des Viewers. Wie in DUo rendert er erst, wenn pdf.js fertig konfiguriert ist. */
-function viewerHtml(shadow, fall) {
+function viewerHtml(shadow, fall, frameEntfernen) {
   return `<!doctype html><html><head><meta charset="utf-8"></head><body>
 <div id="viewer"></div>
+<script>
+  // Live in duo-belege beobachtet: Der Frame der Erweiterung verschwindet kurz nach dem Anlegen wieder.
+  if (${frameEntfernen}) {
+    const observer = new MutationObserver(() => {
+      const frame = document.querySelector('iframe[src^="chrome-extension:"]');
+      if (frame) { observer.disconnect(); setTimeout(() => frame.remove(), 300); }
+    });
+    observer.observe(document.documentElement, { childList: true });
+  }
+</script>
 <script type="module">
   import * as lib from '/pdfjs/pdf.min.mjs';
   lib.GlobalWorkerOptions.workerSrc = '/pdfjs/pdf.worker.min.mjs';
@@ -122,8 +146,13 @@ function viewerHtml(shadow, fall) {
 
   const viewer = document.getElementById('viewer');
   const root = ${shadow} ? viewer.attachShadow({ mode: 'open' }) : viewer;
-  root.innerHTML = '<div class="canvas-with-overlays" style="position:relative;width:794px"><canvas style="width:794px"></canvas>'
-    + '<div class="ocr-wrapper" tabindex="-1" style="position:absolute;left:520px;top:600px;padding:2px;border:2px solid green">KASTEN-4711</div></div>';
+  // Wie in DUo: Pfeil zum nächsten Beleg liegt im Baum nach der Seite, absolut über dem Bild, ohne z-index.
+  root.innerHTML = '<div style="position:relative">'
+    + '<div class="canvas-with-overlays" style="position:relative;width:794px"><canvas style="width:794px"></canvas>'
+    + '<div class="ocr-wrapper" tabindex="-1" style="position:absolute;left:520px;top:600px;padding:2px;border:2px solid green">KASTEN-4711</div></div>'
+    + '<button id="pfeil" style="position:absolute;left:700px;top:400px;width:40px;height:40px">›</button></div>';
+  window.pfeilKlicks = 0;
+  root.querySelector('#pfeil').addEventListener('click', () => window.pfeilKlicks++);
   const canvas = root.querySelector('canvas');
 
   const doc = await lib.getDocument('/${FALL_PDF[fall]}').promise;
@@ -170,7 +199,7 @@ try {
       const file = files[url.pathname];
       if (file) return route.fulfill({ body: readFileSync(file[0]), contentType: file[1] });
       const headers = ansicht.csp ? { 'content-security-policy': ansicht.csp } : {};
-      return route.fulfill({ body: viewerHtml(ansicht.shadow, url.searchParams.get('fall')), contentType: 'text/html', headers });
+      return route.fulfill({ body: viewerHtml(ansicht.shadow, url.searchParams.get('fall'), ansicht.frameEntfernen), contentType: 'text/html', headers });
     });
 
     for (const fall of FAELLE) {
