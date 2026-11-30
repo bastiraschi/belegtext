@@ -4,6 +4,7 @@
 
 - Texterkennung für Scans und Seitenbilder läuft wieder in der neuen Belegansicht (`duo-belege.apps.datev.de`). Die Seite lässt dort keine Hintergrundprozesse (Web Worker) der Erweiterung zu; die Erkennung läuft deshalb jetzt in einem unsichtbaren Frame der Erweiterung (`src/ocr.html`). Weiterhin lokal, ohne Netzwerkzugriff, keine neue Berechtigung
 - Freigegeben für die DATEV-Seiten ist nur noch `src/ocr.html` statt des ganzen Ordners `vendor/`
+- Neuer Test `npm run ansichten`: prüft die Erweiterung in beiden Belegansichten (neu und bisher) mit digitalem PDF, Scan und Seitenbild
 
 ## 1.3.0 – 2026-11-22
 

@@ -88,6 +88,7 @@ Für Tests und Messungen (nicht Teil des Store-Pakets) einmal `npm install`, dan
 
 - `npm test` prüft die Regeln aus `src/pruefung.js` (Filter, IBAN, USt-IdNr.).
 - `npm run messen` lässt die Musterrechnung in fünf Varianten durch dieselbe Texterkennung wie die Erweiterung laufen (Scan-PDF in 300 dpi, schief, schlechter Scan, Seitenbild eines Scans, Seitenbild eines digitalen PDFs) und zählt erkannte Felder und Fehlwörter. `-- --details` zeigt fehlende Felder, Fehlwörter und verworfene Wörter. Erwartete Werte: `test/korpus/musterrechnung.json`.
+- `npm run ansichten` lädt die Erweiterung in Chromium und prüft digitales PDF, Scan und Seitenbild in beiden Belegansichten: der neuen (`duo-belege`, Viewer im Shadow DOM, mit der Sicherheitsrichtlinie von DUo) und der bisherigen (`duo-belegbildanzeige`). Einmalig vorher `npx playwright install chromium`.
 
 Änderungen an der Texterkennung nur übernehmen, wenn die Messung nicht schlechter wird. Nur Musterbelege verwenden, nie echte Belege.
 

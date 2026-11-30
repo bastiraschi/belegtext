@@ -11,6 +11,23 @@ Arbeitssprache Deutsch (Code-Kommentare, UI-Texte, Doku). Keine Emojis. Deutsche
 - Keine Fallbacks oder Defaults, außer für Fehler, die tatsächlich erwartet werden und sinnvoll behandelt werden.
 - Als Berater auftreten: eigene Einschätzung, klare Empfehlung, Annahmen hinterfragen.
 
+## Zwei DUo-Ansichten, jedes Feature in beiden
+
+DATEV betreibt zwei Belegansichten parallel, und Nutzer haben je nach Mandant oder Umstellungsstand die eine oder die andere. Jedes Feature und jeder Fix muss in beiden funktionieren; kein Nutzer bleibt zurück.
+
+| | bisherige Ansicht | neue Ansicht (seit Nov. 2026) |
+|---|---|---|
+| Adresse des Viewers | `duo-belegbildanzeige.apps.datev.de` als Frame in `duo-belegebank` | `duo-belege.apps.datev.de`, kein Frame |
+| DOM | Viewer im Dokument | Web Component mit offener Shadow-Root (`composedPath()[0]`, Suche pro Root, CSS per `<link>` in die Root) |
+| CSP | lässt Blob-Worker zu | `script-src 'self' … *.datev.de`, kein `worker-src`: keine Blob-Worker, keine Worker aus der Erweiterung |
+| Erfassungsformular | AngularJS in `duo-belegebank` (nicht in `matches`) | Angular-Seitenpanel im selben Dokument |
+
+Vor jedem PR, der Verhalten ändert:
+1. `npm run ansichten` – lädt die Erweiterung und prüft digitales PDF, Scan und Seitenbild in beiden Ansichten (neue mit Shadow DOM und DUo-CSP). Neue Features bekommen dort einen eigenen Fall.
+2. Was nur im Formular wirkt (z. B. `src/auswahlsuche.js`), lässt sich so nicht testen: im PR ausdrücklich sagen, für welche Ansicht es gilt und warum nicht für die andere, und mit Sebastian klären, ob die andere nachgezogen wird (eine neue Adresse in `matches` heißt Zustimmungsabfrage beim Update).
+3. Live-Test in DUo durch Sebastian in beiden Ansichten, soweit er beide erreicht.
+4. Neue Erkenntnisse über eine Ansicht (CSP, DOM, Frames) unten unter „Erkenntnisse über DUo“ ergänzen und in `test/ansichten.mjs` nachbilden.
+
 ## Unverhandelbare Invarianten
 
 1. **Keine Browser-Berechtigungen** im Manifest. Hostzugriff nur über `content_scripts.matches` auf `https://duo-belege.apps.datev.de/*` und `https://duo-belegbildanzeige.apps.datev.de/*` (Chrome zeigt dafür bei der Installation einen Zugriffshinweis; in Texten deshalb „Zugriff nur auf die Belegansicht, keine weiteren Berechtigungen“, nie „keine Berechtigungen“). `chrome.tabs.create`, `chrome.runtime.setUninstallURL` und das Popup am Erweiterungssymbol (`action.default_popup`) brauchen keine.
@@ -65,7 +82,7 @@ Stehen in `src/pruefung.js`. Messen mit `npm run messen` (Musterrechnung in fün
 
 ## Testen
 
-- `npm test` (Regeln) und `npm run messen` (Texterkennung an den Musterbelegen) nach `npm install`; beides läuft ohne DATEV.
+- `npm test` (Regeln), `npm run messen` (Texterkennung an den Musterbelegen) und `npm run ansichten` (Erweiterung in beiden DUo-Ansichten, Playwright; einmalig `npx playwright install chromium`) nach `npm install`; alles läuft ohne DATEV.
 - Mit `claude --chrome` in einer eingeloggten Sitzung. Den Login macht immer ein Mensch, nie Claude.
 - Nach Änderungen an der installierten Erweiterung: `chrome://extensions` → Belegtext → Neu laden, DUo-Tab neu laden.
 - Testaufbau ohne Neuinstallation: siehe private Notizen.
