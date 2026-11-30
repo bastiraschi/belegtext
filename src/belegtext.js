@@ -27,8 +27,14 @@
   const IMAGE_OCR_UPSCALE = 3;
   const OCR_MAX_SIDE = 4200;
   const IMAGE_CACHE_SIZE = 50;
+  /* Der Texterkennungs-Frame meldet sich nach dem Laden sofort. Bleibt das aus, ist er blockiert. */
+  const OCR_FRAME_TIMEOUT_MS = 15000;
+  /* Erste Seite einer Sitzung inklusive Laden von Tesseract und Sprachmodell: einige Sekunden.
+     Bricht Tesseract im Worker ab (z. B. WebAssembly gesperrt), kommt nie eine Antwort. */
+  const OCR_TIMEOUT_MS = 120000;
+  const STATUS_ERROR_MS = 5000;
 
-  const warn = (...args) => console.warn('[Belegtext]', ...args);
+  const warn = (...args) => console.warn('[Belegtext]', ...args.map((a) => (a instanceof Error ? a.message : a)));
 
   /** Canvas -> zuletzt gestarteter Renderauftrag des Viewers */
   const renders = new WeakMap();
@@ -223,9 +229,12 @@
     let lines;
     try {
       lines = job.kind === 'pdf' ? await recognizePdfPage(job.page, job.rotation) : await recognizeImage(job.image);
-    } finally {
-      status.remove();
+    } catch (err) {
+      status.textContent = 'Texterkennung fehlgeschlagen';
+      setTimeout(() => status.remove(), STATUS_ERROR_MS);
+      throw err;
     }
+    status.remove();
     if (renders.get(canvas) !== job) return;
     renderOcrLayer(createLayer(host, 1), lines, canvas.clientWidth, canvas.clientHeight);
   }
@@ -321,24 +330,33 @@
   let ocrRequestId = 0;
   const ocrRequests = new Map();
 
+  /** Frame einbetten und warten, bis src/ocr.js auf dem MessageChannel „bereit“ meldet. */
   function ocrPort() {
-    ocrPortPromise ??= new Promise((resolve) => {
+    ocrPortPromise ??= new Promise((resolve, reject) => {
       const url = `${extensionBase()}src/ocr.html`;
       const frame = document.createElement('iframe');
       frame.hidden = true;
       frame.style.display = 'none';
       frame.setAttribute('aria-hidden', 'true');
-      frame.onload = () => {
-        const { port1, port2 } = new MessageChannel();
-        port1.onmessage = ({ data: { id, lines, error } }) => {
-          const request = ocrRequests.get(id);
-          ocrRequests.delete(id);
-          if (error) request.reject(new Error(error));
-          else request.resolve(lines);
-        };
-        frame.contentWindow.postMessage('belegtext-ocr', new URL(url).origin, [port2]);
-        resolve(port1);
+      const { port1, port2 } = new MessageChannel();
+      const timer = setTimeout(() => {
+        frame.remove();
+        ocrPortPromise = undefined; // nächster Versuch beim nächsten Beleg
+        reject(new Error(`Texterkennungs-Frame ${url} meldet sich nicht (blockiert?)`));
+      }, OCR_FRAME_TIMEOUT_MS);
+      port1.onmessage = ({ data }) => {
+        if (data.bereit) {
+          clearTimeout(timer);
+          resolve(port1);
+          return;
+        }
+        const request = ocrRequests.get(data.id);
+        if (!request) return; // nach Zeitüberschreitung verworfen
+        ocrRequests.delete(data.id);
+        if (data.error) request.reject(new Error(`Texterkennung: ${data.error}`));
+        else request.resolve(data.lines);
       };
+      frame.onload = () => frame.contentWindow.postMessage('belegtext-ocr', new URL(url).origin, [port2]);
       frame.src = url;
       document.documentElement.appendChild(frame);
     });
@@ -394,7 +412,14 @@
     const [port, bitmap] = await Promise.all([ocrPort(), createImageBitmap(canvas)]);
     const id = ++ocrRequestId;
     return new Promise((resolve, reject) => {
-      ocrRequests.set(id, { resolve, reject });
+      const timer = setTimeout(() => {
+        ocrRequests.delete(id);
+        reject(new Error(`Texterkennung ohne Ergebnis nach ${OCR_TIMEOUT_MS / 1000} s`));
+      }, OCR_TIMEOUT_MS);
+      ocrRequests.set(id, {
+        resolve: (lines) => { clearTimeout(timer); resolve(lines); },
+        reject: (err) => { clearTimeout(timer); reject(err); },
+      });
       port.postMessage({ id, bitmap }, [bitmap]);
     });
   }

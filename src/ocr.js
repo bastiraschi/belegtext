@@ -64,11 +64,15 @@
    * eine Seite zur Zeit.
    */
   function serve(port) {
+    port.postMessage({ bereit: true });
     let queue = Promise.resolve();
     port.onmessage = ({ data: { id, bitmap } }) => {
       queue = queue.then(() => recognize(bitmap).then(
         (lines) => port.postMessage({ id, lines }),
-        (err) => port.postMessage({ id, error: String(err?.message ?? err) }),
+        (err) => {
+          console.warn('[Belegtext] Texterkennung fehlgeschlagen', err);
+          port.postMessage({ id, error: String(err?.message ?? err) });
+        },
       ));
     };
   }
