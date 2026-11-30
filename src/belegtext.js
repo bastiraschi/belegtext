@@ -6,7 +6,8 @@
  * Textebene blendet sie nicht ein. Belegtext hängt sich in beide Zeichenwege ein, weiß dadurch
  * exakt, was in welchem Canvas liegt, und legt einen unsichtbaren Textlayer darüber:
  *   - digitale PDFs: die im PDF enthaltene Textebene (pdf.js TextLayer)
- *   - gescannte PDFs und Seitenbilder: lokale Texterkennung mit Tesseract (WebAssembly)
+ *   - gescannte PDFs und Seitenbilder: lokale Texterkennung mit Tesseract (WebAssembly) in
+ *     einem unsichtbaren Frame der Erweiterung (src/ocr.html)
  *
  * Keine Netzwerkzugriffe außerhalb der Erweiterung, keine Telemetrie.
  * Inoffiziell, keine Verbindung zur DATEV eG.
@@ -310,31 +311,38 @@
   /* 3. Texterkennung für Seiten ohne Textebene                          */
   /* ------------------------------------------------------------------ */
 
-  let ocrWorkerPromise;
+  /*
+   * Tesseract braucht einen Web Worker. Die CSP der neuen Belegansicht (duo-belege) erlaubt Worker
+   * nur von *.datev.de – Blob-Worker und Worker aus der Erweiterung sind dort gesperrt. Die
+   * Erkennung läuft deshalb in src/ocr.html, eingebettet als unsichtbarer Frame mit dem Ursprung
+   * der Erweiterung. Das Seitenbild geht als ImageBitmap über einen MessageChannel dorthin.
+   */
+  let ocrPortPromise;
+  let ocrRequestId = 0;
+  const ocrRequests = new Map();
 
-  function ocrWorker() {
-    ocrWorkerPromise ??= (async () => {
-      const base = `${extensionBase()}vendor/`;
-      await loadScript(`${base}tesseract.min.js`);
-      return window.Tesseract.createWorker('deu', 1 /* LSTM */, {
-        workerPath: `${base}worker.min.js`,
-        corePath: `${base}core`,
-        langPath: `${base}lang`,
-        cacheMethod: 'none',
-        gzip: true,
-      });
-    })();
-    return ocrWorkerPromise;
-  }
-
-  function loadScript(src) {
-    return new Promise((resolve, reject) => {
-      const script = document.createElement('script');
-      script.src = src;
-      script.onload = resolve;
-      script.onerror = () => reject(new Error(`Konnte ${src} nicht laden`));
-      document.head.appendChild(script);
+  function ocrPort() {
+    ocrPortPromise ??= new Promise((resolve) => {
+      const url = `${extensionBase()}src/ocr.html`;
+      const frame = document.createElement('iframe');
+      frame.hidden = true;
+      frame.style.display = 'none';
+      frame.setAttribute('aria-hidden', 'true');
+      frame.onload = () => {
+        const { port1, port2 } = new MessageChannel();
+        port1.onmessage = ({ data: { id, lines, error } }) => {
+          const request = ocrRequests.get(id);
+          ocrRequests.delete(id);
+          if (error) request.reject(new Error(error));
+          else request.resolve(lines);
+        };
+        frame.contentWindow.postMessage('belegtext-ocr', new URL(url).origin, [port2]);
+        resolve(port1);
+      };
+      frame.src = url;
+      document.documentElement.appendChild(frame);
     });
+    return ocrPortPromise;
   }
 
   /** Gescannte PDF-Seite: in 300 dpi rendern und erkennen. */
@@ -383,29 +391,12 @@
 
   /** Ergebnis: Zeilen mit Wörtern, Koordinaten relativ zur Seite im Bereich 0..1. */
   async function ocr(canvas) {
-    const worker = await ocrWorker();
-    const { data } = await worker.recognize(canvas, {}, { blocks: true });
-
-    const w = canvas.width;
-    const h = canvas.height;
-    const lines = [];
-    for (const block of data.blocks ?? []) {
-      for (const paragraph of block.paragraphs) {
-        for (const line of paragraph.lines) {
-          // Filterregeln in src/pruefung.js, gemessen mit test/ocr-messung.mjs
-          const words = BelegtextPruefung.ocrLineWords(line.words)
-            .map((word) => ({
-              text: word.text,
-              x0: word.bbox.x0 / w,
-              x1: word.bbox.x1 / w,
-              y0: word.bbox.y0 / h,
-              y1: word.bbox.y1 / h,
-            }));
-          if (words.length) lines.push(words);
-        }
-      }
-    }
-    return lines;
+    const [port, bitmap] = await Promise.all([ocrPort(), createImageBitmap(canvas)]);
+    const id = ++ocrRequestId;
+    return new Promise((resolve, reject) => {
+      ocrRequests.set(id, { resolve, reject });
+      port.postMessage({ id, bitmap }, [bitmap]);
+    });
   }
 
   const measureContext = document.createElement('canvas').getContext('2d');
