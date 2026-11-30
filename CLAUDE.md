@@ -22,8 +22,14 @@ DATEV betreibt zwei Belegansichten parallel, und Nutzer haben je nach Mandant od
 | CSP | lässt Blob-Worker zu | `script-src 'self' … *.datev.de`, kein `worker-src`: keine Blob-Worker, keine Worker aus der Erweiterung |
 | Erfassungsformular | AngularJS in `duo-belegebank` (nicht in `matches`) | Angular-Seitenpanel im selben Dokument |
 
+Aufbau in zwei Schichten: Was von der Ansicht abhängt, steht nur an den folgenden Stellen; alles andere (Textlayer, Texterkennung und ihre Filter, Markieren, Doppelklick, Kopieren, Prüfung von IBAN/USt-IdNr./FIN in `src/pruefung.js`) ist ein gemeinsames Paket und weiß nicht, in welcher Ansicht es läuft. Wer eine dieser Stellen anfasst oder eine neue braucht, prüft beide Ansichten:
+- Adressen: `manifest.json` (`content_scripts.matches`, `web_accessible_resources.matches`) und `ALLOWED_ORIGINS` in `src/ocr.js`.
+- DOM-Zugriff: `queryAllRoots`, `canvas.closest(…)` (bleibt in der Root), `stylesIn(host.getRootNode())`, `composedPath()[0]`, `layerAt(root, …)`. Nie `document.querySelector`/`event.target`/`document.elementsFromPoint` für Viewer-Elemente.
+- Laufzeitumgebung der Seite (CSP): Alles, was die Seite selbst starten müsste (Worker, Skripte, Verbindungen), läuft in einem Frame der Erweiterung (`src/ocr.html`), nicht in MAIN. Was in MAIN läuft, darf nur DOM und Canvas der Seite nutzen.
+- Formular: `src/auswahlsuche.js` gilt nur für die neue Ansicht (bewusst, siehe Tabelle).
+
 Vor jedem PR, der Verhalten ändert:
-1. `npm run ansichten` – lädt die Erweiterung und prüft digitales PDF, Scan und Seitenbild in beiden Ansichten (neue mit Shadow DOM und DUo-CSP). Neue Features bekommen dort einen eigenen Fall.
+1. `npm run ansichten` – lädt die Erweiterung und führt auf digitalem PDF, Scan und Seitenbild in beiden Ansichten (neue mit Shadow DOM und DUo-CSP) dieselben Bedienschritte mit echter Maus aus: Doppelklick, Ziehen über die IBAN, USt-IdNr., Strg+C, DATEV-Kasten. Neue Features bekommen dort einen eigenen Schritt in `SCHRITTE` und laufen damit automatisch in allen sechs Kombinationen.
 2. Was nur im Formular wirkt (z. B. `src/auswahlsuche.js`), lässt sich so nicht testen: im PR ausdrücklich sagen, für welche Ansicht es gilt und warum nicht für die andere, und mit Sebastian klären, ob die andere nachgezogen wird (eine neue Adresse in `matches` heißt Zustimmungsabfrage beim Update).
 3. Live-Test in DUo durch Sebastian in beiden Ansichten, soweit er beide erreicht.
 4. Neue Erkenntnisse über eine Ansicht (CSP, DOM, Frames) unten unter „Erkenntnisse über DUo“ ergänzen und in `test/ansichten.mjs` nachbilden.
