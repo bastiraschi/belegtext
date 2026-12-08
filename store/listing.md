@@ -65,7 +65,7 @@ HINWEISE
 Benutzername und Passwort leer lassen (kein Testzugang möglich). Zusätzliche Anweisungen, Englisch, höchstens 500 Zeichen:
 
 ```
-Runs only in the document viewer of DATEV Unternehmen online (duo-belege / duo-belegbildanzeige.apps.datev.de). No test account possible (hardware token login). Overlays a selectable text layer on the invoice (PDF text or bundled OCR) and focuses dropdown search fields. Content scripts on these hosts; offscreen doc runs the OCR worker. No data sent, no remote code. Guide on rasch.finance after install; popup/uninstall open a feedback page (version, category only). github.com/bastiraschi/belegtext
+Runs only in the document viewer of DATEV Unternehmen online (duo-belege / duo-belegbildanzeige.apps.datev.de). No test account possible (hardware token login). Overlays a selectable text layer on the invoice (PDF text or bundled OCR) and focuses dropdown search fields. Content scripts on these hosts; offscreen doc runs the OCR worker. No data sent, no remote code. Guide on rasch.finance after install; popup/uninstall open feedback page (version, category only). github.com/bastiraschi/belegtext
 ```
 
 ## Händlerstatus (EU-Digital-Services-Act)
