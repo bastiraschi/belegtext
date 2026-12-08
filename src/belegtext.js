@@ -6,8 +6,8 @@
  * Textebene blendet sie nicht ein. Belegtext hängt sich in beide Zeichenwege ein, weiß dadurch
  * exakt, was in welchem Canvas liegt, und legt einen unsichtbaren Textlayer darüber:
  *   - digitale PDFs: die im PDF enthaltene Textebene (pdf.js TextLayer)
- *   - gescannte PDFs und Seitenbilder: lokale Texterkennung mit Tesseract (WebAssembly) in
- *     einem unsichtbaren Frame der Erweiterung (src/ocr.html)
+ *   - gescannte PDFs und Seitenbilder: lokale Texterkennung mit Tesseract (WebAssembly) im
+ *     Offscreen-Dokument der Erweiterung (src/ocr.html), außerhalb der DATEV-Seite
  *
  * Keine Netzwerkzugriffe außerhalb der Erweiterung, keine Telemetrie.
  * Inoffiziell, keine Verbindung zur DATEV eG.
@@ -27,10 +27,8 @@
   const IMAGE_OCR_UPSCALE = 3;
   const OCR_MAX_SIDE = 4200;
   const IMAGE_CACHE_SIZE = 50;
-  /* Der Texterkennungs-Frame meldet sich nach dem Laden sofort. Bleibt das aus, ist er blockiert. */
-  const OCR_FRAME_TIMEOUT_MS = 15000;
   /* Erste Seite einer Sitzung inklusive Laden von Tesseract und Sprachmodell: einige Sekunden.
-     Bricht Tesseract im Worker ab (z. B. WebAssembly gesperrt), kommt nie eine Antwort. */
+     Bricht Tesseract ab oder fehlt die Brücke (Erweiterung neu geladen), kommt nie eine Antwort. */
   const OCR_TIMEOUT_MS = 120000;
   const STATUS_ERROR_MS = 5000;
 
@@ -322,78 +320,31 @@
 
   /*
    * Tesseract braucht einen Web Worker. Die CSP der neuen Belegansicht (duo-belege) erlaubt Worker
-   * nur von *.datev.de – Blob-Worker und Worker aus der Erweiterung sind dort gesperrt. Die
-   * Erkennung läuft deshalb in src/ocr.html, eingebettet als unsichtbarer Frame mit dem Ursprung
-   * der Erweiterung. Das Seitenbild geht als ImageBitmap über einen MessageChannel dorthin.
+   * nur von *.datev.de, und ein Frame der Erweiterung in der Seite sperrt den Tab für andere
+   * Erweiterungen, die ihn per Debugger bedienen (z. B. Claude in Chrome: „Cannot access a
+   * chrome-extension:// URL of different extension“). Die Erkennung läuft deshalb außerhalb der
+   * Seite im Offscreen-Dokument der Erweiterung (src/ocr.html). Der Weg dorthin: MessageChannel zu
+   * src/bridge.js (isolierte Welt, hat chrome.runtime), von dort über den Service Worker.
    */
-  /*
-   * DUo entfernt den Frame gelegentlich kurz nach dem Laden wieder aus der Seite (live beobachtet,
-   * Auslöser unbekannt). Ein MutationObserver merkt das; offene Aufträge gehen dann an einen
-   * neuen Frame.
-   */
-  class FrameEntfernt extends Error {}
-  const OCR_VERSUCHE = 3;
-
-  /** Aktueller Frame: { frame, ready: Promise<MessagePort>, fail(err) }; null, solange keiner läuft. */
-  let ocrConnection = null;
+  let ocrPort = null;
   let ocrRequestId = 0;
-  /** id -> { resolve, reject } offener Aufträge an den aktuellen Frame */
+  /** id -> { resolve, reject } offener Aufträge */
   const ocrRequests = new Map();
 
-  const frameObserver = new MutationObserver(() => {
-    if (ocrConnection && !ocrConnection.frame.isConnected) {
-      ocrConnection.fail(new FrameEntfernt('Texterkennungs-Frame wurde aus der Seite entfernt'));
-    }
-  });
-
-  /** Frame einbetten und warten, bis src/ocr.js auf dem MessageChannel „bereit“ meldet. */
-  function ocrPort() {
-    if (ocrConnection) return ocrConnection.ready;
-
-    const url = `${extensionBase()}src/ocr.html`;
-    const frame = document.createElement('iframe');
-    frame.hidden = true;
-    frame.style.display = 'none';
-    frame.setAttribute('aria-hidden', 'true');
-    const { port1, port2 } = new MessageChannel();
-    const connection = { frame };
-    connection.ready = new Promise((resolve, reject) => {
-      const timer = setTimeout(
-        () => connection.fail(new Error(`Texterkennungs-Frame ${url} meldet sich nicht (blockiert?)`)),
-        OCR_FRAME_TIMEOUT_MS,
-      );
-      /* Frame aufgeben: offene Aufträge scheitern, der nächste Auftrag baut einen neuen Frame. */
-      connection.fail = (err) => {
-        if (ocrConnection !== connection) return;
-        ocrConnection = null;
-        clearTimeout(timer);
-        port1.close();
-        frame.remove();
-        reject(err);
-        for (const request of ocrRequests.values()) request.reject(err);
-        ocrRequests.clear();
-      };
+  function bridgePort() {
+    if (!ocrPort) {
+      const { port1, port2 } = new MessageChannel();
       port1.onmessage = ({ data }) => {
-        if (data.bereit) {
-          clearTimeout(timer);
-          resolve(port1);
-          return;
-        }
         const request = ocrRequests.get(data.id);
         if (!request) return; // nach Zeitüberschreitung verworfen
         ocrRequests.delete(data.id);
         if (data.error) request.reject(new Error(`Texterkennung: ${data.error}`));
         else request.resolve(data.lines);
       };
-    });
-    connection.ready.catch(() => {}); // Fehler kommen über die Aufrufer an
-    ocrConnection = connection;
-
-    frame.onload = () => frame.contentWindow.postMessage('belegtext-ocr', new URL(url).origin, [port2]);
-    frame.src = url;
-    document.documentElement.appendChild(frame);
-    frameObserver.observe(document.documentElement, { childList: true });
-    return connection.ready;
+      window.postMessage('belegtext-ocr', location.origin, [port2]);
+      ocrPort = port1;
+    }
+    return ocrPort;
   }
 
   /** Gescannte PDF-Seite: in 300 dpi rendern und erkennen. */
@@ -442,18 +393,7 @@
 
   /** Ergebnis: Zeilen mit Wörtern, Koordinaten relativ zur Seite im Bereich 0..1. */
   async function ocr(canvas) {
-    for (let versuch = 1; ; versuch++) {
-      try {
-        return await ocrRequest(canvas);
-      } catch (err) {
-        if (!(err instanceof FrameEntfernt) || versuch === OCR_VERSUCHE) throw err;
-        warn(err, '– neuer Versuch');
-      }
-    }
-  }
-
-  async function ocrRequest(canvas) {
-    const [port, bitmap] = await Promise.all([ocrPort(), createImageBitmap(canvas)]);
+    const bitmap = await createImageBitmap(canvas);
     const id = ++ocrRequestId;
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
@@ -464,7 +404,7 @@
         resolve: (lines) => { clearTimeout(timer); resolve(lines); },
         reject: (err) => { clearTimeout(timer); reject(err); },
       });
-      port.postMessage({ id, bitmap }, [bitmap]);
+      bridgePort().postMessage({ id, bitmap }, [bitmap]);
     });
   }
 

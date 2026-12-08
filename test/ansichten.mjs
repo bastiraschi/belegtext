@@ -11,7 +11,9 @@
  * Maus: Doppelklick auf die Rechnungsnummer, Ziehen über die IBAN (Prüfziffer), Doppelklick auf
  * die USt-IdNr. (Prüfziffer), Strg+C, Doppelklick auf einen DATEV-Erkennungskasten, Klick auf
  * einen Pfeil, den DUo über das Bild legt. Geprüft wird der Kopier-Hinweis; er entsteht im
- * copy-Handler aus dem Text, der in der Zwischenablage landet.
+ * copy-Handler aus dem Text, der in der Zwischenablage landet. Zum Schluss hängt sich eine zweite
+ * Erweiterung per Debugger an den Tab und macht einen Screenshot, wie Claude in Chrome
+ * (test/fremd-debugger/); das scheitert, sobald Belegtext einen eigenen Frame in die Seite setzt.
  *
  * Neue Features bekommen hier einen eigenen Schritt in SCHRITTE – dann laufen sie automatisch
  * in beiden Ansichten und auf allen Belegarten.
@@ -33,8 +35,8 @@ const CSP_NEU = "default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-uns
   + "style-src 'self' *.datev.de 'unsafe-inline'; font-src 'self' *.datev.de";
 
 const ANSICHTEN = [
-  { name: 'neu (duo-belege, Shadow DOM, CSP)', origin: 'https://duo-belege.apps.datev.de', shadow: true, csp: CSP_NEU, frameEntfernen: true },
-  { name: 'bisher (duo-belegbildanzeige)', origin: 'https://duo-belegbildanzeige.apps.datev.de', shadow: false, csp: null, frameEntfernen: false },
+  { name: 'neu (duo-belege, Shadow DOM, CSP)', origin: 'https://duo-belege.apps.datev.de', shadow: true, csp: CSP_NEU },
+  { name: 'bisher (duo-belegbildanzeige)', origin: 'https://duo-belegbildanzeige.apps.datev.de', shadow: false, csp: null },
 ];
 const FAELLE = ['digital', 'scan', 'bild'];
 
@@ -49,6 +51,8 @@ const SCHRITTE = [
   { name: 'Doppelklick DATEV-Kasten', aktion: 'kasten', hinweis: 'Kopiert: KASTEN-4711' },
   // DUos Pfeile über dem Bild müssen über dem Textlayer liegen und klickbar bleiben.
   { name: 'Klick auf Pfeil über dem Bild', aktion: 'pfeil' },
+  // Andere Erweiterungen (Claude in Chrome) müssen den Tab weiter per Debugger bedienen können.
+  { name: 'Screenshot durch fremde Erweiterung', aktion: 'debugger' },
 ];
 
 /* Im Browser: Bildschirmposition von erstem und letztem Zeichen eines Musters im Layer. */
@@ -77,7 +81,12 @@ function positionImLayer(muster) {
   return { x0: first.left + 1, y0: (first.top + first.bottom) / 2, x1: last.right - 1, y1: (last.top + last.bottom) / 2 };
 }
 
-async function schritt(page, s) {
+async function schritt(page, s, fremd) {
+  if (s.aktion === 'debugger') {
+    const fehler = await fremd.evaluate((url) => screenshotFehler(url), page.url());
+    if (fehler) throw new Error(`${s.name}: ${fehler}`);
+    return;
+  }
   if (s.aktion === 'pfeil') {
     const pos = await page.evaluate(() => {
       const host = document.getElementById('viewer');
@@ -126,19 +135,9 @@ const files = {
 };
 
 /* Nachbildung des Viewers. Wie in DUo rendert er erst, wenn pdf.js fertig konfiguriert ist. */
-function viewerHtml(shadow, fall, frameEntfernen) {
+function viewerHtml(shadow, fall) {
   return `<!doctype html><html><head><meta charset="utf-8"></head><body>
 <div id="viewer"></div>
-<script>
-  // Live in duo-belege beobachtet: Der Frame der Erweiterung verschwindet kurz nach dem Anlegen wieder.
-  if (${frameEntfernen}) {
-    const observer = new MutationObserver(() => {
-      const frame = document.querySelector('iframe[src^="chrome-extension:"]');
-      if (frame) { observer.disconnect(); setTimeout(() => frame.remove(), 300); }
-    });
-    observer.observe(document.documentElement, { childList: true });
-  }
-</script>
 <script type="module">
   import * as lib from '/pdfjs/pdf.min.mjs';
   lib.GlobalWorkerOptions.workerSrc = '/pdfjs/pdf.worker.min.mjs';
@@ -183,13 +182,16 @@ function viewerHtml(shadow, fall, frameEntfernen) {
 }
 const FALL_PDF = { digital: 'digital.pdf', scan: 'scan.pdf', bild: 'scan.pdf' };
 
+const fremdDebugger = join(root, 'test/fremd-debugger');
 const profile = mkdtempSync(join(tmpdir(), 'belegtext-'));
 const context = await chromium.launchPersistentContext(profile, {
   channel: 'chromium', // Erweiterungen laufen nicht in der headless shell
   headless: true,
   viewport: { width: 1000, height: 1300 }, // ganze Seite sichtbar, damit die Maus jede Stelle erreicht
-  args: [`--disable-extensions-except=${root}`, `--load-extension=${root}`],
+  args: [`--disable-extensions-except=${root},${fremdDebugger}`, `--load-extension=${root},${fremdDebugger}`],
 });
+const istFremd = (w) => w.url().endsWith('/background.js') && !w.url().endsWith('/src/background.js');
+const fremd = context.serviceWorkers().find(istFremd) ?? await context.waitForEvent('serviceworker', istFremd);
 
 let fehler = 0;
 try {
@@ -199,7 +201,7 @@ try {
       const file = files[url.pathname];
       if (file) return route.fulfill({ body: readFileSync(file[0]), contentType: file[1] });
       const headers = ansicht.csp ? { 'content-security-policy': ansicht.csp } : {};
-      return route.fulfill({ body: viewerHtml(ansicht.shadow, url.searchParams.get('fall'), ansicht.frameEntfernen), contentType: 'text/html', headers });
+      return route.fulfill({ body: viewerHtml(ansicht.shadow, url.searchParams.get('fall')), contentType: 'text/html', headers });
     });
 
     for (const fall of FAELLE) {
@@ -216,7 +218,7 @@ try {
           return layer?.textContent.includes(expected) ? layer.textContent : null;
         }, EXPECTED, { timeout: TIMEOUT_MS }).then((h) => h.jsonValue());
         const sekunden = ((Date.now() - started) / 1000).toFixed(1);
-        for (const s of SCHRITTE) await schritt(page, s);
+        for (const s of SCHRITTE) await schritt(page, s, fremd);
         result = `ok (Layer nach ${sekunden} s, ${text.length} Zeichen, ${SCHRITTE.length} Bedienschritte)`;
       } catch (err) {
         fehler++;

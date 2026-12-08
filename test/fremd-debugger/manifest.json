@@ -1,0 +1,7 @@
+{
+  "manifest_version": 3,
+  "name": "Test: fremde Erweiterung mit Debugger (wie Claude in Chrome)",
+  "version": "1.0",
+  "permissions": ["debugger", "tabs"],
+  "background": { "service_worker": "background.js" }
+}
