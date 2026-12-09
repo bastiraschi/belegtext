@@ -1,5 +1,12 @@
 # Änderungen
 
+## 1.3.2 – 2026-12-08
+
+- Belegtext sperrt den DUo-Tab nicht mehr für andere Erweiterungen, die ihn fernsteuern (z. B. Claude in Chrome: „Cannot access a chrome-extension:// URL of different extension“). Ursache war der unsichtbare Texterkennungs-Frame, den Belegtext bei Scans und Seitenbildern in die Seite setzte und der bis zum Neuladen blieb. Die Texterkennung läuft jetzt im Offscreen-Dokument der Erweiterung, außerhalb der DATEV-Seite; in die Seite kommt kein Frame mehr. Gilt für beide Belegansichten
+- Neue Berechtigung „offscreen“ (ohne Warnhinweis, keine Zustimmungsabfrage beim Update); weiterhin lokal, ohne Netzwerkzugriff. Ein Texterkennungs-Dokument für alle Tabs; Tesseract gibt den Speicher nach fünf Minuten ohne Auftrag frei
+- Freigegeben für die DATEV-Seiten ist nur noch `src/belegtext.css`
+- `npm run ansichten` prüft zusätzlich, dass eine zweite Erweiterung den Tab per Debugger bedienen kann (Screenshot wie Claude in Chrome)
+
 ## 1.3.1 – 2026-11-30
 
 - Texterkennung für Scans und Seitenbilder läuft wieder in der neuen Belegansicht (`duo-belege.apps.datev.de`). Die Seite lässt dort keine Hintergrundprozesse (Web Worker) der Erweiterung zu; die Erkennung läuft deshalb jetzt in einem unsichtbaren Frame der Erweiterung (`src/ocr.html`). Weiterhin lokal, ohne Netzwerkzugriff, keine neue Berechtigung
