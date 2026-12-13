@@ -60,7 +60,7 @@ const ANSICHTEN = [
 ];
 
 const KOST1 = '100;Verwaltung\n200\tVertrieb\n4711;Werkstatt';
-const KOST2 = 'A1;Projekt Alpha\nB2;Projekt Beta';
+const KOST2 = 'A1;Projekt Alpha\nB 2;Projekt Beta mit Leerzeichen';
 
 // Kopie der Erweiterung mit bereits erteiltem Zugriff auf duo-belegebank.
 const kopie = mkdtempSync(join(tmpdir(), 'belegtext-erw-'));
@@ -105,7 +105,13 @@ const fremd = (page, id) => page.$eval(`#${id}`, (el) => el.classList.contains('
 const SCHRITTE = [
   ['Doppelte ID wird abgelehnt', async () => {
     const status = await optionenSetzen('100;A\n100;B', '', false);
-    pruefen(status.startsWith('Nicht gespeichert') && status.includes('100 doppelt'), `Status „${status}“`);
+    pruefen(status.startsWith('Nicht gespeichert') && status.includes('„100“ doppelt'), `Status „${status}“`);
+  }],
+  ['Unzulässige ID wird abgelehnt', async () => {
+    const status = await optionenSetzen('10-0;Bindestrich\nMÜ1;Umlaut\n' + '1'.repeat(37), 'a1;klein\nA1;groß', false);
+    for (const teil of ['„10-0“ enthält unzulässige', '„MÜ1“ enthält unzulässige', 'länger als 36', 'KOST2, Zeile 2: ID „A1“ doppelt']) {
+      pruefen(status.includes(teil), `Status ohne „${teil}“: „${status}“`);
+    }
   }],
   ['Listen speichern', async () => {
     const status = await optionenSetzen(KOST1, KOST2, false);

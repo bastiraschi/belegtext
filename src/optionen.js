@@ -16,8 +16,18 @@ const freitext = document.getElementById('freitext');
 const zugriff = document.getElementById('zugriff');
 const zugriffStatus = document.getElementById('zugriff-status');
 const FELDER = ['kost1', 'kost2'];
+/*
+ * Zulässig laut DATEV-Hilfe Dok.-Nr. 9264547 (Kostenstelle/-träger anlegen): Ziffern, Buchstaben a–z
+ * und A–Z ohne Umlaute, Leerzeichen. Höchstens 36 Zeichen (Buchungsstapel, Dok.-Nr. 1003221); die
+ * im KOST-System eingestellte Länge kann kürzer sein, die kennt Belegtext nicht.
+ */
+const ID_ZEICHEN = /^[0-9A-Za-z ]+$/;
+const ID_LAENGE = 36;
 
-/** Zeilen „ID;Name“ oder „ID<Tab>Name“ → Einträge; doppelte IDs sind ein Fehler. */
+/**
+ * Zeilen „ID;Name“ oder „ID<Tab>Name“ → Einträge. Fehler: ID fehlt, unzulässige Zeichen, zu lang,
+ * doppelt (auch nur in Groß-/Kleinschreibung verschieden, DATEV sortiert sie gleich).
+ */
 function lesen(text, titel) {
   const eintraege = [];
   const fehler = [];
@@ -25,8 +35,11 @@ function lesen(text, titel) {
     if (!zeile.trim()) return;
     const [id, ...rest] = zeile.split(/[;\t]/);
     const eintrag = { id: id.trim(), name: rest.join(' ').trim() };
-    if (!eintrag.id) fehler.push(`${titel}, Zeile ${index + 1}: ID fehlt`);
-    else if (eintraege.some((e) => e.id === eintrag.id)) fehler.push(`${titel}, Zeile ${index + 1}: ID ${eintrag.id} doppelt`);
+    const zeilenNr = `${titel}, Zeile ${index + 1}`;
+    if (!eintrag.id) fehler.push(`${zeilenNr}: ID fehlt`);
+    else if (!ID_ZEICHEN.test(eintrag.id)) fehler.push(`${zeilenNr}: ID „${eintrag.id}“ enthält unzulässige Zeichen (erlaubt: Ziffern, Buchstaben ohne Umlaute, Leerzeichen)`);
+    else if (eintrag.id.length > ID_LAENGE) fehler.push(`${zeilenNr}: ID „${eintrag.id}“ länger als ${ID_LAENGE} Zeichen`);
+    else if (eintraege.some((e) => e.id.toLowerCase() === eintrag.id.toLowerCase())) fehler.push(`${zeilenNr}: ID „${eintrag.id}“ doppelt`);
     else eintraege.push(eintrag);
   });
   return { eintraege, fehler };
