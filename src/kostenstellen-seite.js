@@ -34,27 +34,6 @@
     return registry()?.getEnclosingWidget(input) ?? null;
   }
 
-  // Diagnose für den Live-Test (vor dem Merge entfernen): wie DATEVs Formular am KOST-Feld
-  // angebunden ist. Keine Feldinhalte.
-  const gemeldet = new WeakSet();
-  window.addEventListener('focusin', (event) => {
-    const input = event.target;
-    if (!(input instanceof HTMLInputElement) || !input.hasAttribute('data-belegtext-kost') || gemeldet.has(input)) return;
-    gemeldet.add(input);
-    const widget = widgetVon(input);
-    const klassen = [];
-    for (let w = widget; w && klassen.length < 4; w = w.getParent?.()) klassen.push(w.declaredClass);
-    console.info('Belegtext KOST (Seite): Feld', {
-      feld: input.getAttribute('data-belegtext-kost'),
-      dojo: window.dojo?.version?.toString() ?? null,
-      amdRequire: typeof window.require === 'function',
-      registry: Boolean(registry()),
-      widgets: klassen,
-      feldIstFocusNode: widget ? widget.focusNode === input || widget.textbox === input : null,
-      widgetWertGleichFeld: widget ? String(widget.get('value') ?? '') === input.value : null,
-    });
-  }, true);
-
   document.addEventListener('belegtext-kost-wert', (event) => {
     const input = event.target;
     if (!(input instanceof HTMLInputElement)) return;
@@ -66,9 +45,5 @@
     }
     // priorityChange = true: wie eine abgeschlossene Eingabe, das Widget meldet onChange.
     widget.set('value', wert, true);
-    console.info('Belegtext KOST (Seite): Widget gesetzt', {
-      widget: widget.declaredClass,
-      gleich: String(widget.get('value') ?? '') === wert,
-    });
   }, true);
 })();

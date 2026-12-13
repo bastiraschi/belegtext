@@ -4,16 +4,16 @@
  * In den Optionen der Erweiterung (src/optionen.html) pflegt man je eine Liste für KOST1 und
  * KOST2 (ID und Name). Steht für ein Feld eine Liste, legt dieses Script beim Fokus eine
  * Auswahlliste unter DATEVs Eingabefeld. Tippen filtert nur die Liste (nach ID-Anfang oder
- * Namensteil) und landet nicht im Feld; erst die Auswahl per Klick oder Enter schreibt die ID
- * so ins Feld, als wäre sie getippt worden (Wert setzen, `input`- und `change`-Ereignis), damit
- * DATEVs Formular sie übernimmt. Backspace bei leerem Filter leert das Feld. Ein Wert, der nicht
- * in der Liste steht (z. B. von DATEV vorbelegt), wird rot umrandet. Ist in den Optionen
- * „Weitere Freitexteingaben erlauben“ gesetzt, tippt man wie gewohnt ins Feld, die Liste
- * schlägt nur vor.
+ * Namensteil) und erreicht DATEVs Feld nicht; erst die Auswahl per Klick oder Enter schreibt die
+ * ID ins Feld und in DATEVs Formulardaten (siehe schreiben()). Backspace bei leerem Filter leert
+ * das Feld. Ein Wert, der nicht in der Liste steht (z. B. von DATEV vorbelegt), wird rot umrandet,
+ * und „Speichern“/„Bereitstellen“ bleibt wirkungslos, bis dort ein Listenwert steht oder das Feld
+ * leer ist. Ist in den Optionen „Weitere Freitexteingaben erlauben“ gesetzt, tippt man wie gewohnt
+ * ins Feld, die Liste schlägt nur vor. Einstellungen gelten ohne Neuladen (storage.onChanged).
  *
- * Erkannt werden die Felder an ihrer Beschriftung („KOST1“, „KOST 2“, „Kostenstelle 1“ …), nicht
- * an DATEV-Klassen oder -IDs. Ohne Liste für ein Feld bleibt es unberührt. Gespeichert wird in
- * DUo weiterhin nur über DATEVs eigene Knöpfe; die Listen liegen lokal in chrome.storage.local.
+ * Erkannt werden die Felder an ihrer id (bisherige Ansicht „field_KOST_1“) oder an ihrer
+ * Beschriftung („KOST1“, „KOST 2“, „Kostenstelle 1“ …). Ohne Liste für ein Feld bleibt es
+ * unberührt. Die Listen liegen lokal in chrome.storage.local.
  *
  * Läuft in der isolierten Welt der Erweiterung: in der neuen Ansicht auf duo-belege.apps.datev.de
  * (Formular im Seitenpanel, Manifest), in der bisherigen im Frame duo-belegebank.apps.datev.de,
@@ -301,31 +301,6 @@
   // DATEVs Eingabefelder verarbeiten Tasten selbst (live 13.12.2026: getippter Wert landete trotz
   // abgefangenem beforeinput im Modell); deshalb erreicht ohne Freitext keine Taste, kein Einfügen
   // und kein Ziehen das Feld.
-
-  // Diagnose für den Live-Test (vor dem Merge entfernen): zeigt in der Konsole, was Belegtext am
-  // fokussierten Feld findet. Keine Feldinhalte.
-  console.info(`Belegtext KOST: aktiv auf ${location.hostname}`);
-  window.addEventListener('focusin', (event) => {
-    const el = event.target;
-    if (!(el instanceof HTMLInputElement) || !feldVonInput(el)) return;
-    console.info('Belegtext KOST: Fokus', {
-      host: location.hostname,
-      erkannt: felder.get(el),
-      listen: `${einstellungen.kost1.length}/${einstellungen.kost2.length}`,
-      attribute: [...el.attributes].map((a) => a.name).filter((n) => n !== 'value'),
-      eltern: [el.parentElement, el.parentElement?.parentElement, el.parentElement?.parentElement?.parentElement]
-        .map((p) => p && `${p.tagName.toLowerCase()}.${p.className}`.slice(0, 60)),
-    });
-  }, true);
-  const gemeldet = new WeakSet();
-  window.addEventListener('mouseover', (event) => {
-    const knopf = speicherKnopf(event.target);
-    if (!knopf || gemeldet.has(knopf)) return;
-    gemeldet.add(knopf);
-    console.info('Belegtext KOST: Speichern-Knopf erkannt', {
-      host: location.hostname, tag: knopf.tagName.toLowerCase(), text: knopfText(knopf), klasse: String(knopf.className).slice(0, 80),
-    });
-  }, true);
 
   window.addEventListener('focusin', (event) => {
     const feld = feldVonInput(event.target);
