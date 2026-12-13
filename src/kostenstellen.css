@@ -1,0 +1,60 @@
+/* KOST1/KOST2-Auswahl im Erfassungsformular (src/kostenstellen.js) */
+.belegtext-kost-liste {
+  position: fixed;
+  z-index: 2147483000;
+  overflow: auto;
+  box-sizing: border-box;
+  background: #fff;
+  color: #1a1a1a;
+  border: 1px solid #b5b5b5;
+  border-radius: 4px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+  font: 13px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  text-align: left;
+}
+
+.belegtext-kost-kopf {
+  position: sticky;
+  top: 0;
+  padding: 6px 10px;
+  background: #f3f3f3;
+  border-bottom: 1px solid #ddd;
+  color: #555;
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.belegtext-kost-option {
+  display: flex;
+  gap: 10px;
+  padding: 6px 10px;
+  cursor: pointer;
+}
+
+.belegtext-kost-option b {
+  min-width: 4em;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.belegtext-kost-option:hover {
+  background: #f0f4fa;
+}
+
+.belegtext-kost-option[aria-selected="true"] {
+  background: #dde8f7;
+  outline: 2px solid #3d6fb6;
+  outline-offset: -2px;
+}
+
+.belegtext-kost-leer {
+  padding: 8px 10px;
+  color: #777;
+}
+
+input.belegtext-kost-fremd {
+  outline: 2px solid #c62828 !important;
+  outline-offset: 1px;
+}

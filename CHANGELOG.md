@@ -1,5 +1,12 @@
 # Änderungen
 
+## 1.4.0 – 2026-12-13
+
+- KOST1 und KOST2 nur aus einer hinterlegten Liste: In den Optionen (Rechtsklick auf das Symbol → Optionen, oder im Popup „KOST1/KOST2-Listen“) pflegt man je Feld eine Liste mit ID und Name, eine Zeile pro Wert, aus Excel einfügbar. Im Erfassungsformular erscheint am Feld eine Auswahl; Tippen sucht nur in der Liste (ID-Anfang oder Namensteil), ins Feld kommt nur ein gewählter Wert (Enter, Pfeiltasten, Mausklick), Backspace leert das Feld. Werte, die nicht in der Liste stehen, werden rot umrandet. Schalter „Weitere Freitexteingaben erlauben“ (Standard aus): dann schlägt die Liste nur vor. Ohne Liste bleibt das Feld wie bisher
+- Neue Ansicht: wirkt sofort. Bisherige Ansicht: Das Formular liegt dort auf `duo-belegebank.apps.datev.de`; den Zugriff darauf erteilt man bei Bedarf in den Optionen (optionale Berechtigung, Chrome fragt einmal). Wer das nicht tut, merkt vom Update nichts
+- Neue Berechtigungen „storage“ (Listen lokal im Browser speichern) und „scripting“ (Formular der bisherigen Ansicht erst nach Zustimmung einbinden), beide ohne Warnhinweis und ohne Zustimmungsabfrage beim Update. Die Listen verlassen den Browser nicht
+- Neuer Test `npm run formular`: bedient die KOST-Auswahl an Nachbauten beider Formulare
+
 ## 1.3.2 – 2026-12-08
 
 - Belegtext sperrt den DUo-Tab nicht mehr für andere Erweiterungen, die ihn fernsteuern (z. B. Claude in Chrome: „Cannot access a chrome-extension:// URL of different extension“). Ursache war der unsichtbare Texterkennungs-Frame, den Belegtext bei Scans und Seitenbildern in die Seite setzte und der bis zum Neuladen blieb. Die Texterkennung läuft jetzt im Offscreen-Dokument der Erweiterung, außerhalb der DATEV-Seite; in die Seite kommt kein Frame mehr. Gilt für beide Belegansichten

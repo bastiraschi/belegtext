@@ -1,6 +1,6 @@
 # Store-Einträge
 
-Gilt für Chrome Web Store und Microsoft Edge Add-ons. Hochgeladen wird `belegtext-1.3.2-store.zip` (Manifest liegt im ZIP-Wurzelverzeichnis).
+Gilt für Chrome Web Store und Microsoft Edge Add-ons. Hochgeladen wird `belegtext-1.4.0-store.zip` (Manifest liegt im ZIP-Wurzelverzeichnis).
 
 ## Grunddaten
 
@@ -28,14 +28,15 @@ SO FUNKTIONIERT ES
 • Ziehen markiert beliebige Stellen, auch über mehrere Zeilen, und kopiert beim Loslassen
 • Strg+C funktioniert zusätzlich wie gewohnt
 • Auswahllisten wie „Geschäftspartner“: Cursor steht sofort im Suchfeld, Pfeiltasten und Enter wählen den Treffer
+• KOST1 und KOST2 nur aus Ihrer Liste: ID und Name in den Optionen hinterlegen, im Erfassungsformular per Auswahl eintragen – keine Tippfehler, keine abweichenden Kostenstellen mehr. Freitext auf Wunsch zusätzlich erlaubt
 • IBAN, USt-IdNr. und Fahrgestellnummer (FIN) werden beim Kopieren geprüft – mit Warnung, wenn etwas nicht stimmt
 • Digitale PDFs: Die im PDF vorhandene Textebene wird über den Beleg gelegt
 • Scans und Belegbilder: Der Text wird lokal per Texterkennung (Tesseract) erkannt
 
 DATENSCHUTZ
-• Zugriff nur auf die Belegansicht von Unternehmen online; einzige weitere Berechtigung: „offscreen“ für die lokale Texterkennung im Hintergrund
+• Zugriff nur auf die Belegansicht von Unternehmen online; weitere Berechtigungen ohne Warnhinweis: „offscreen“ (lokale Texterkennung), „storage“ (KOST-Listen lokal speichern), „scripting“ (KOST-Auswahl in der bisherigen Ansicht, nur nach Ihrer Zustimmung)
 • Keine Übertragung von Belegdaten – Texterkennung und Sprachmodell sind enthalten
-• Keine Datenspeicherung, keine Telemetrie
+• Keine Speicherung von Belegdaten, keine Telemetrie; Ihre KOST-Listen bleiben lokal im Browser
 • Einmalig nach der Installation öffnet sich eine kurze Anleitung auf rasch.finance
 • Feedback über das Symbol in der Symbolleiste: öffnet ein Formular auf rasch.finance, aus DATEV wird nichts übernommen
 • Open Source (MIT): https://github.com/bastiraschi/belegtext
@@ -48,14 +49,19 @@ HINWEISE
 ## Datenschutzpraktiken (Chrome-Dashboard, Reiter „Datenschutz“)
 
 - **Einziger Zweck (Single purpose):**
-  Belegtext erleichtert das Erfassen von Belegen in der Belegansicht von DATEV Unternehmen online: Es legt eine unsichtbare, markier- und kopierbare Textebene über das angezeigte Belegbild und macht die Auswahllisten der Belegdetails (z. B. „Geschäftspartner“) direkt per Tastatur durchsuchbar.
+  Belegtext erleichtert das Erfassen von Belegen in der Belegansicht von DATEV Unternehmen online: Es legt eine unsichtbare, markier- und kopierbare Textebene über das angezeigte Belegbild macht die Auswahllisten der Belegdetails (z. B. „Geschäftspartner“) direkt per Tastatur durchsuchbar und beschränkt die Felder KOST1/KOST2 auf vom Nutzer hinterlegte Werte.
 - **Begründung Hostzugriff (`duo-belege.apps.datev.de`, `duo-belegbildanzeige.apps.datev.de`):**
-  Die Erweiterung muss in der Belegansicht laufen, um dort die Textebene über den angezeigten Beleg zu legen. DATEV zeigt Belege je nach Oberfläche in einem eigenen Frame (`duo-belegbildanzeige`) oder direkt in der Belege-App (`duo-belege`). Die Erweiterung läuft auf keiner anderen Seite und wird dort nur am Belegbild und an Auswahllisten mit Suchfeld in den Belegdetails aktiv (Cursor ins Suchfeld, Pfeiltasten, Enter, Escape; es werden keine Werte gelesen oder gesetzt).
+  Die Erweiterung muss in der Belegansicht laufen, um dort die Textebene über den angezeigten Beleg zu legen. DATEV zeigt Belege je nach Oberfläche in einem eigenen Frame (`duo-belegbildanzeige`) oder direkt in der Belege-App (`duo-belege`). Die Erweiterung läuft auf keiner anderen Seite und wird dort nur am Belegbild und an Auswahllisten mit Suchfeld in den Belegdetails aktiv (Cursor ins Suchfeld, Pfeiltasten, Enter, Escape; es werden keine Werte gelesen oder gesetzt) sowie an den Feldern KOST1/KOST2, wenn der Nutzer dafür in den Optionen eine Liste hinterlegt hat (Auswahl am Feld, gewählte ID wird eingetragen).
 - **Begründung `offscreen`:**
   Die Texterkennung (Tesseract, im Paket enthalten) braucht einen Web Worker. In der DATEV-Seite selbst ist das nicht möglich: Die Content-Security-Policy der Belegansicht sperrt Worker der Erweiterung, und ein eingebetteter Frame der Erweiterung würde den Tab für andere Erweiterungen sperren. Das Offscreen-Dokument (`src/ocr.html`, Grund `WORKERS`) startet den Worker deshalb außerhalb der Seite. Es bekommt nur das Bild der gerade angezeigten Belegseite, erkennt den Text lokal und gibt ihn an die Seite zurück; nichts wird gespeichert oder übertragen.
+- **Begründung `storage`:**
+  Speichert die KOST1/KOST2-Listen (ID und Name), die der Nutzer auf der Optionsseite der Erweiterung einträgt, und den Schalter „Weitere Freitexteingaben erlauben“ lokal in `chrome.storage.local`. Die Content Scripts lesen die Listen, um am Feld die Auswahl anzuzeigen. Nichts davon wird synchronisiert oder übertragen.
+- **Begründung `scripting` und optionaler Hostzugriff (`duo-belegebank.apps.datev.de`):**
+  In der bisherigen Belegansicht liegt das Erfassungsformular in einem eigenen Frame auf `duo-belegebank.apps.datev.de`. Diesen Zugriff fordert die Erweiterung nicht bei der Installation an, sondern nur, wenn der Nutzer auf der Optionsseite „Zugriff erlauben“ klickt (`optional_host_permissions`, `chrome.permissions.request`). Erst dann registriert der Service Worker mit `chrome.scripting.registerContentScripts` das Script für die KOST-Auswahl (`src/kostenstellen.js`) auf dieser Adresse; wird der Zugriff entzogen, entfernt er die Registrierung. `scripting` wird für nichts anderes verwendet, es wird kein Code in andere Seiten eingeschleust.
 - **Remote-Code:** Nein. Sämtlicher Code einschließlich der Texterkennung ist im Paket enthalten.
-- **Service Worker:** öffnet nur einmalig nach der Installation die Anleitung und setzt die Feedbackseite für die Deinstallation (`chrome.tabs.create`, `chrome.runtime.setUninstallURL`, beides ohne Berechtigung). Außerdem legt er das Offscreen-Dokument für die Texterkennung an und reicht ihm die Seitenbilder weiter.
-- **Popup (`action`):** keine Berechtigung. Öffnet auf Klick die Feedbackseite oder die Anleitung auf rasch.finance in einem neuen Tab (`chrome.tabs.create`) und sendet selbst nichts.
+- **Service Worker:** öffnet nur einmalig nach der Installation die Anleitung und setzt die Feedbackseite für die Deinstallation (`chrome.tabs.create`, `chrome.runtime.setUninstallURL`, beides ohne Berechtigung). Außerdem legt er das Offscreen-Dokument für die Texterkennung an, reicht ihm die Seitenbilder weiter und registriert nach Zustimmung des Nutzers die KOST-Auswahl für das Formular der bisherigen Ansicht.
+- **Popup (`action`):** keine Berechtigung. Öffnet auf Klick die Feedbackseite oder die Anleitung auf rasch.finance in einem neuen Tab (`chrome.tabs.create`) und sendet selbst nichts. Der Link „KOST1/KOST2-Listen“ öffnet die Optionsseite der Erweiterung (`chrome.runtime.openOptionsPage`).
+- **Optionsseite (`options_ui`):** Pflege der KOST1/KOST2-Listen (Berechtigung `storage`) und Knopf für den optionalen Zugriff auf das Formular der bisherigen Ansicht. Sendet nichts.
 - **Datennutzung:** Keine der Kategorien ankreuzen (es werden keine Daten erhoben).
 - **Bestätigungen:** alle drei Erklärungen bestätigen (kein Verkauf, keine zweckfremde Nutzung, keine Bonitätsprüfung).
 - **Datenschutzerklärung (URL):** https://github.com/bastiraschi/belegtext/blob/main/PRIVACY.md
@@ -65,7 +71,7 @@ HINWEISE
 Benutzername und Passwort leer lassen (kein Testzugang möglich). Zusätzliche Anweisungen, Englisch, höchstens 500 Zeichen:
 
 ```
-Runs only in the document viewer of DATEV Unternehmen online (duo-belege / duo-belegbildanzeige.apps.datev.de). No test account possible (hardware token login). Overlays a selectable text layer on the invoice (PDF text or bundled OCR) and focuses dropdown search fields. Content scripts on these hosts; offscreen doc runs the OCR worker. No data sent, no remote code. Guide on rasch.finance after install; popup/uninstall open feedback page (version, category only). github.com/bastiraschi/belegtext
+Runs only in DATEV Unternehmen online (duo-belege / duo-belegbildanzeige.apps.datev.de). No test account possible (hardware token login). Overlays a selectable text layer on invoices (PDF text or bundled OCR, offscreen doc). Options page: user-entered KOST1/KOST2 lists (storage) restrict those form fields; duo-belegebank only after opt-in (optional host + scripting). No data sent, no remote code. Popup/uninstall open feedback page on rasch.finance. github.com/bastiraschi/belegtext
 ```
 
 ## Händlerstatus (EU-Digital-Services-Act)
