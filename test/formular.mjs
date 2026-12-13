@@ -4,8 +4,11 @@
  *
  *   - neu (duo-belege): Formular im Seitenpanel nach Angular-Material-Art (mat-form-field, label for),
  *     CSP wie in DUo, Felder erscheinen erst nach dem Laden
- *   - bisher (duo-belegebank): Formular nach AngularJS-Art (Beschriftung als Text in der Nachbarzelle
- *     bzw. als label ohne for im selben Container)
+ *   - bisher (duo-belegebank): Formular nach AngularJS-Art; KOST1 wie im echten Formular in
+ *     verschachtelten div mit eingerücktem Beschriftungstext „KOST1:“ (Container-Text roh über
+ *     40 Zeichen), KOST2 mit label ohne for im selben Container
+ * Zusätzlich ein Feld ohne Beschriftung, das nur an seiner id („field_KOST_2“ wie im echten
+ * Formular der bisherigen Ansicht) zu erkennen ist.
  * Beide Nachbauten führen ein Modell, das wie DATEVs Formular nur über input-Ereignisse erfährt,
  * was im Feld steht. Geprüft wird, dass Tippen nur die Liste filtert, die Auswahl per Enter, Pfeil
  * und Maus Feld und Modell setzt, Backspace leert, Einfügen nichts ins Feld bringt, fremde Werte
@@ -50,7 +53,19 @@ ${MODELL}
 
 const FORMULAR_BISHER = `<!doctype html><html><head><meta charset="utf-8"></head><body style="padding:20px">
 ${MODELL}
-<table><tr><td>Sachkonto:</td><td><input id="konto" type="text"></td></tr><tr><td><span>KOST1:</span></td><td><input id="k1" ng-model="beleg.kost1" type="text"></td></tr></table>
+<table><tr><td>Sachkonto:</td><td><input id="konto" type="text"></td></tr></table>
+<div class="erfassungsZeile">
+          <div class="datevLabel">
+            KOST1:
+          </div>
+          <div class="datevInputFrame">
+            <div class="datevFrameInner">
+              <div class="datevInputTypeText textErfassungsFeldTextInput">
+                <input id="k1" class="datevInputField" ng-model="beleg.kost1" type="text">
+              </div>
+            </div>
+          </div>
+        </div>
 <div class="form-group"><label>Kostenstelle 2:</label><div><input id="k2" ng-model="beleg.kost2" type="text" value="ZZ"></div></div>
 <div class="form-group"><label>Buchungstext</label><div><input id="text" ng-model="beleg.text" type="text"></div></div>
 </body></html>`;
@@ -145,6 +160,15 @@ const SCHRITTE = [
     pruefen(await offen(page), 'Liste nicht offen');
     const o = await optionen(page);
     pruefen(o.length === 3 && o[1] === '200Vertrieb', `Optionen ${JSON.stringify(o)}`);
+  }],
+  ['Feld an der Kennung erkannt', async (page) => {
+    await page.evaluate(() => document.body.insertAdjacentHTML('beforeend', '<div id="ohne-beschriftung"><input id="field_KOST_2" type="text"></div>'));
+    await page.keyboard.press('Escape');
+    await page.click('#field_KOST_2');
+    const o = await optionen(page);
+    await page.click('#k1');
+    await page.evaluate(() => document.getElementById('ohne-beschriftung').remove());
+    pruefen(o.length === 2 && o[0] === 'A1Projekt Alpha', `Optionen ${JSON.stringify(o)}`);
   }],
   ['Tippen filtert nur', async (page) => {
     await page.keyboard.type('Wer');

@@ -27,6 +27,8 @@
 
   const SPEICHER = 'kostenstellen';
   const FELD_MUSTER = /^(?:kost|kostenstelle|cost[-_ ]?cent(?:er|re))[-_ .]?([12])$/i;
+  /* Technische Kennung des Felds (bisherige Ansicht: id „field_KOST_1“). */
+  const ID_MUSTER = /(?:^|[-_])kost[-_]?([12])$/i;
   /* Beschriftungstexte sind kurz; längere Container-Texte sind keine Beschriftung. */
   const TEXT_MAX = 40;
   const KANDIDAT = 'input:not([type]), input[type="text"], input[type="search"], input[type="tel"], input[type="number"]';
@@ -66,11 +68,19 @@
     return texte;
   }
 
+  /** Container-Texte enthalten Einrückung und unsichtbare Zeichen: erst vereinheitlichen, dann messen. */
+  function vereinheitlichen(text) {
+    return text.replace(/[\u00ad\u200b-\u200d\u2060\ufeff]/g, '').replace(/\s+/g, ' ').trim();
+  }
+
   function feldVon(input) {
-    for (const text of beschriftungen(input)) {
-      if (!text || text.length > TEXT_MAX) continue;
-      const kurz = text.replace(/[\s*:]+$/, '').trim();
-      const treffer = FELD_MUSTER.exec(kurz);
+    const kennung = ID_MUSTER.exec(input.id);
+    if (kennung) return `kost${kennung[1]}`;
+    for (const roh of beschriftungen(input)) {
+      if (!roh) continue;
+      const text = vereinheitlichen(roh);
+      if (text.length > TEXT_MAX) continue;
+      const treffer = FELD_MUSTER.exec(text.replace(/[\s*:]+$/, ''));
       if (treffer) return `kost${treffer[1]}`;
     }
     return null;

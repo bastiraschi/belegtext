@@ -51,6 +51,18 @@ chrome.runtime.onInstalled.addListener(({ reason }) => {
   belegebankAbgleichen();
 });
 chrome.runtime.onStartup.addListener(belegebankAbgleichen);
+// Die Optionsseite fragt den Stand erst nach dem Abgleich ab; sonst sieht sie die Registrierung,
+// solange der Abgleich nach Neuladen der Erweiterung oder Zustimmung noch läuft, als fehlend.
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message.ziel !== 'kost-zugriff' || sender.url !== chrome.runtime.getURL('src/optionen.html')) return false;
+  belegebankAbgleichen()
+    .then(async () => ({
+      erlaubt: await chrome.permissions.contains({ origins: BELEGEBANK.matches }),
+      registriert: (await chrome.scripting.getRegisteredContentScripts({ ids: [BELEGEBANK.id] })).length > 0,
+    }))
+    .then(sendResponse);
+  return true;
+});
 chrome.permissions.onAdded.addListener(belegebankAbgleichen);
 chrome.permissions.onRemoved.addListener(belegebankAbgleichen);
 

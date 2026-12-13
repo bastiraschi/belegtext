@@ -196,14 +196,13 @@ formular.addEventListener('submit', async (event) => {
 /* ---------- Zugriff auf die bisherige Ansicht ---------- */
 
 async function zugriffAnzeigen() {
-  const erlaubt = await chrome.permissions.contains(BELEGEBANK);
+  const { erlaubt, registriert } = await chrome.runtime.sendMessage({ ziel: 'kost-zugriff' });
   zugriff.textContent = erlaubt ? 'Zugriff entziehen' : 'Zugriff erlauben';
-  const registriert = (await chrome.scripting.getRegisteredContentScripts()).length > 0;
   zugriffStatus.textContent = !erlaubt
     ? 'Nicht erteilt. In der bisherigen Ansicht bleibt das Feld frei.'
     : registriert
       ? 'Erteilt und aktiv. Bereits geöffnete DUo-Tabs bitte einmal neu laden.'
-      : 'Erteilt, aber noch nicht aktiv. Bitte die Seite in ein paar Sekunden neu laden.';
+      : 'Erteilt, aber nicht aktiv. Bitte Belegtext unter chrome://extensions neu laden.';
 }
 
 zugriff.addEventListener('click', async () => {
