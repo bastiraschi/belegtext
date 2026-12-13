@@ -11,6 +11,7 @@ node --check src/auswahlsuche.js
 node --check src/background.js
 node --check src/popup.js
 node --check src/kostenstellen.js
+node --check src/kostenstellen-seite.js
 node --check src/optionen.js
 mkdir -p dist
 out="dist/belegtext-${version}-store.zip"

@@ -37,12 +37,13 @@
   const MARKE_FREMD = 'belegtext-kost-fremd';
   /* Knöpfe, die den Beleg speichern oder weitergeben („Speichern und weiter“, „Bereitstellen“). */
   const SPEICHERN = /speichern|bereitstellen/i;
-  const KNOPF = 'button, [role="button"], input[type="submit"], input[type="button"], a';
 
   /** { kost1: [{ id, name }], kost2: [...], freitext: boolean } */
   let einstellungen = { kost1: [], kost2: [], freitext: false };
   /** Eingabefeld → 'kost1' | 'kost2' */
   let felder = new WeakMap();
+  /** Alle erkannten Felder, für die regelmäßige Markierung. */
+  const erkannt = new Set();
 
   /** Zustand der offenen Liste */
   let offen = null; // { input, feld, filter, treffer, aktiv }
@@ -62,9 +63,9 @@
     }
     for (const label of input.labels ?? []) texte.push(label.textContent);
     // Beschriftung ohne Verknüpfung (Text in einer Nachbarzelle, einem span oder label): Text der
-    // umgebenden Container, solange sie nur dieses eine Feld enthalten.
+    // umgebenden Container (bis acht Ebenen), solange sie nur dieses eine Feld enthalten.
     let container = input.parentElement;
-    for (let ebene = 0; container && ebene < 5; ebene++, container = container.parentElement) {
+    for (let ebene = 0; container && ebene < 8; ebene++, container = container.parentElement) {
       if (container.querySelectorAll(FELD).length > 1) break;
       texte.push(container.textContent);
     }
@@ -97,7 +98,10 @@
     for (const input of document.querySelectorAll(KANDIDAT)) {
       if (!felder.has(input)) {
         const feld = feldVon(input);
-        if (feld) felder.set(input, feld);
+        if (feld) {
+          felder.set(input, feld);
+          erkannt.add(input);
+        }
       }
       markieren(input);
     }
@@ -131,20 +135,34 @@
   }
 
   function markieren(input) {
-    // Chromes eigene Eingabehistorie würde früher getippte Werte neben der Liste anbieten.
-    if (feldVonInput(input)) input.autocomplete = 'off';
+    const feld = feldVonInput(input);
+    if (feld) {
+      // Chromes eigene Eingabehistorie würde früher getippte Werte neben der Liste anbieten.
+      input.autocomplete = 'off';
+      // Kennzeichen für src/kostenstellen-seite.js (MAIN-World, bisherige Ansicht).
+      input.setAttribute('data-belegtext-kost', feld);
+    }
     input.classList.toggle(MARKE_FREMD, istFremd(input));
   }
 
   const setzeWert = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
 
-  /** Schreibt den Wert, als hätte man ihn getippt: DATEVs Formular hört auf input/change. */
+  /**
+   * Schreibt den Wert ins Feld und in DATEVs Modell. Angular (neue Ansicht) übernimmt ihn über
+   * input/change. DATEVs AngularJS-Formular (bisherige Ansicht) hält den Wert in seinem eigenen
+   * Modell, das aus der isolierten Welt nicht erreichbar ist: dort setzt ihn
+   * src/kostenstellen-seite.js in der MAIN-World über AngularJS, beauftragt per Ereignis
+   * „belegtext-kost-wert“, Wert im Attribut (Attribute teilen beide Welten, Objekte nicht).
+   */
   function schreiben(input, wert) {
     schreibt = true;
     try {
       setzeWert.call(input, wert);
       input.dispatchEvent(new Event('input', { bubbles: true }));
       input.dispatchEvent(new Event('change', { bubbles: true }));
+      input.setAttribute('data-belegtext-wert', wert);
+      input.dispatchEvent(new Event('belegtext-kost-wert', { bubbles: true }));
+      input.removeAttribute('data-belegtext-wert');
     } finally {
       schreibt = false;
     }
@@ -266,128 +284,214 @@
 
   /* ---------- Ereignisse am Feld ---------- */
 
-  // Diagnose für den Live-Test (vor dem Merge entfernen): zeigt in der Konsole, welche Beschriftungen
-  // Belegtext am fokussierten Feld findet. Keine Feldinhalte.
-  console.info(`Belegtext KOST: aktiv auf ${location.hostname}, Listen KOST1/KOST2: ${einstellungen.kost1.length}/${einstellungen.kost2.length} (vor dem Laden)`);
-  document.addEventListener('focusin', (event) => {
+  // Alle Handler hängen in der Capture-Phase am window und laufen damit vor DATEVs eigenen.
+  // DATEVs Eingabefelder verarbeiten Tasten selbst (live 13.12.2026: getippter Wert landete trotz
+  // abgefangenem beforeinput im Modell); deshalb erreicht ohne Freitext keine Taste, kein Einfügen
+  // und kein Ziehen das Feld.
+
+  // Diagnose für den Live-Test (vor dem Merge entfernen): zeigt in der Konsole, was Belegtext am
+  // fokussierten Feld findet. Keine Feldinhalte.
+  console.info(`Belegtext KOST: aktiv auf ${location.hostname}`);
+  window.addEventListener('focusin', (event) => {
     const el = event.target;
-    if (!(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement)) return;
-    const texte = beschriftungen(el).filter(Boolean).map((t) => t.replace(/\s+/g, ' ').trim().slice(0, 60));
+    if (!(el instanceof HTMLInputElement) || !feldVonInput(el)) return;
     console.info('Belegtext KOST: Fokus', {
       host: location.hostname,
-      tag: el.tagName.toLowerCase(),
-      type: el.getAttribute('type'),
-      name: el.getAttribute('name'),
-      id: el.id,
-      klasse: el.className,
-      erkannt: felder.get(el) ?? feldVon(el),
+      erkannt: felder.get(el),
       listen: `${einstellungen.kost1.length}/${einstellungen.kost2.length}`,
-      beschriftungen: texte,
+      attribute: [...el.attributes].map((a) => a.name).filter((n) => n !== 'value'),
       eltern: [el.parentElement, el.parentElement?.parentElement, el.parentElement?.parentElement?.parentElement]
         .map((p) => p && `${p.tagName.toLowerCase()}.${p.className}`.slice(0, 60)),
     });
   }, true);
-
   const gemeldet = new WeakSet();
-  document.addEventListener('mouseover', (event) => {
-    const knopf = event.target instanceof Element ? event.target.closest(KNOPF) : null;
-    if (!knopf || gemeldet.has(knopf) || !SPEICHERN.test(knopfText(knopf))) return;
+  window.addEventListener('mouseover', (event) => {
+    const knopf = speicherKnopf(event.target);
+    if (!knopf || gemeldet.has(knopf)) return;
     gemeldet.add(knopf);
     console.info('Belegtext KOST: Speichern-Knopf erkannt', {
       host: location.hostname, tag: knopf.tagName.toLowerCase(), text: knopfText(knopf), klasse: String(knopf.className).slice(0, 80),
     });
   }, true);
 
-  document.addEventListener('focusin', (event) => {
+  window.addEventListener('focusin', (event) => {
     const feld = feldVonInput(event.target);
     if (feld && offen?.input !== event.target) oeffnen(event.target, feld);
   }, true);
 
-  document.addEventListener('focusout', (event) => {
+  window.addEventListener('focusout', (event) => {
     if (offen && event.target === offen.input) schliessen();
   }, true);
 
-  document.addEventListener('mousedown', (event) => {
+  window.addEventListener('mousedown', (event) => {
     // Klick ins schon fokussierte Feld öffnet die geschlossene Liste wieder.
     const feld = feldVonInput(event.target);
     if (feld && !offen && document.activeElement === event.target) oeffnen(event.target, feld);
   }, true);
 
-  // Ohne Freitext landet nichts Getipptes oder Eingefügtes im Feld, es filtert nur die Liste.
-  document.addEventListener('beforeinput', (event) => {
-    const feld = feldVonInput(event.target);
-    if (!feld || einstellungen.freitext || event.isComposing) return;
+  function abfangen(event) {
     event.preventDefault();
     event.stopImmediatePropagation();
-    if (!offen) oeffnen(event.target, feld);
-    const art = event.inputType;
-    if (art.startsWith('insert')) {
-      const text = event.data ?? event.dataTransfer?.getData('text/plain') ?? '';
-      offen.filter += text.replace(/[\r\n]+/g, ' ');
-    } else if (art.startsWith('delete')) {
-      if (offen.filter) {
-        offen.filter = art === 'deleteContentBackward' ? offen.filter.slice(0, -1) : '';
-      } else if (event.target.value) {
-        schreiben(event.target, '');
-      }
-    }
-    aktualisieren();
-  }, true);
+  }
 
-  document.addEventListener('input', (event) => {
-    if (schreibt || !offen || event.target !== offen.input || !einstellungen.freitext) return;
-    offen.filter = offen.input.value;
-    aktualisieren();
-  }, true);
-
-  document.addEventListener('keydown', (event) => {
+  /** Feld, in dem nur Listenwerte erlaubt sind, mit offener Liste. */
+  function gesperrt(event) {
     const feld = feldVonInput(event.target);
-    if (!feld || event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return;
-    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-      if (!offen) oeffnen(event.target, feld);
+    if (!feld || einstellungen.freitext) return null;
+    if (offen?.input !== event.target) oeffnen(event.target, feld);
+    return feld;
+  }
+
+  function filterErgaenzen(text) {
+    offen.filter += text.replace(/[\r\n\t]+/g, ' ');
+    aktualisieren();
+  }
+
+  /** Backspace/Entf: erst den Suchtext kürzen, bei leerem Suchtext das Feld leeren. */
+  function loeschen(input, rueckwaerts) {
+    if (offen.filter) {
+      offen.filter = rueckwaerts ? offen.filter.slice(0, -1) : '';
+      aktualisieren();
+    } else if (input.value) {
+      schreiben(input, '');
+      aktualisieren();
+    }
+  }
+
+  const ZEICHEN = (event) => event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey;
+  const LOESCHEN = (event) => event.key === 'Backspace' || event.key === 'Delete';
+  const AUSSCHNEIDEN = (event) => (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'x';
+
+  window.addEventListener('keydown', (event) => {
+    const feld = feldVonInput(event.target);
+    if (!feld || event.isComposing) return;
+    const input = event.target;
+    const ohneModifikator = !event.altKey && !event.ctrlKey && !event.metaKey;
+    if (ohneModifikator && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+      if (!offen) oeffnen(input, feld);
       else bewegen(event.key === 'ArrowDown' ? 1 : -1);
-    } else if (event.key === 'Enter' && offen) {
-      if (offen.aktiv >= 0 && (offen.filter || offen.treffer[offen.aktiv].id !== event.target.value.trim())) {
+    } else if (ohneModifikator && event.key === 'Enter' && offen) {
+      if (offen.aktiv >= 0 && (offen.filter || offen.treffer[offen.aktiv].id !== input.value.trim())) {
         waehlen(offen.treffer[offen.aktiv]);
       } else {
         schliessen();
       }
-    } else if (event.key === 'Escape' && offen) {
+    } else if (ohneModifikator && event.key === 'Escape' && offen) {
       schliessen();
-    } else {
+    } else if (ZEICHEN(event) && gesperrt(event)) {
+      filterErgaenzen(event.key);
+    } else if (LOESCHEN(event) && gesperrt(event)) {
+      loeschen(input, event.key === 'Backspace');
+    } else if (!(AUSSCHNEIDEN(event) && gesperrt(event))) {
       return;
     }
-    event.preventDefault();
-    event.stopPropagation();
+    abfangen(event);
   }, true);
+
+  // Zu abgefangenen Tasten auch keypress/keyup zurückhalten, falls DATEV dort liest.
+  for (const art of ['keypress', 'keyup']) {
+    window.addEventListener(art, (event) => {
+      if (feldVonInput(event.target) && !einstellungen.freitext
+        && (ZEICHEN(event) || LOESCHEN(event) || AUSSCHNEIDEN(event) || event.key === 'Enter')) abfangen(event);
+    }, true);
+  }
+
+  window.addEventListener('paste', (event) => {
+    if (!gesperrt(event)) return;
+    abfangen(event);
+    filterErgaenzen(event.clipboardData?.getData('text/plain') ?? '');
+  }, true);
+
+  window.addEventListener('drop', (event) => {
+    if (!gesperrt(event)) return;
+    abfangen(event);
+    filterErgaenzen(event.dataTransfer?.getData('text/plain') ?? '');
+  }, true);
+
+  window.addEventListener('cut', (event) => {
+    if (gesperrt(event)) abfangen(event);
+  }, true);
+
+  // Sicherheitsnetz für alle übrigen Eingabewege (Autovervollständigen, Spracheingabe, IME).
+  window.addEventListener('beforeinput', (event) => {
+    if (gesperrt(event)) abfangen(event);
+  }, true);
+
+  // Mit Freitext tippt man ins Feld, die Liste folgt dem Feldinhalt. DATEVs Felder melden das nicht
+  // zuverlässig per input, deshalb auch nach jeder Taste.
+  for (const art of ['input', 'keyup']) {
+    window.addEventListener(art, (event) => {
+      if (schreibt || !offen || event.target !== offen.input || !einstellungen.freitext) return;
+      if (offen.filter === offen.input.value) return;
+      offen.filter = offen.input.value;
+      aktualisieren();
+    }, true);
+  }
 
   /* ---------- Speichern sperren ---------- */
 
-  function knopfText(knopf) {
-    return [knopf.getAttribute('aria-label'), knopf.getAttribute('title'), knopf.textContent, knopf.value]
-      .filter(Boolean).join(' ').replace(/\s+/g, ' ').slice(0, 80);
+  function knopfText(el) {
+    const wert = el instanceof HTMLInputElement && ['button', 'submit'].includes(el.type) ? el.value : '';
+    return vereinheitlichen([el.getAttribute('aria-label'), el.getAttribute('title'), el.textContent, wert]
+      .filter(Boolean).join(' '));
   }
 
-  // Ohne Freitext lässt sich der Beleg nicht speichern, solange KOST1/KOST2 einen Wert außerhalb
-  // der Liste hat (etwa von DATEV vorbelegt oder vor Belegtext eingetragen). Läuft in der
-  // Capture-Phase am window, also vor DATEVs eigenen Handlern am Knopf.
-  function speichernPruefen(event) {
-    if (einstellungen.freitext || !(event.target instanceof Element)) return;
-    const bereich = event.type === 'submit' ? event.target : event.target.closest(KNOPF);
-    if (!bereich || (event.type === 'click' && !SPEICHERN.test(knopfText(bereich)))) return;
-    const fremd = [...document.querySelectorAll(KANDIDAT)]
-      .filter((input) => istFremd(input) && (event.type === 'click' || bereich.contains(input)));
-    if (!fremd.length) return;
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    fremd.forEach(markieren);
-    const [erstes] = fremd;
+  /**
+   * Element, das den Beleg speichert oder bereitstellt: das Ziel oder einer der nächsten
+   * Vorfahren mit kurzem Text „… Speichern …“/„Bereitstellen“. DATEVs Knöpfe sind nicht
+   * zwingend <button> (AngularJS: ng-click an div oder span).
+   */
+  function speicherKnopf(ziel) {
+    let el = ziel instanceof Element ? ziel : null;
+    for (let ebene = 0; el && el !== document.body && ebene < 5; ebene++, el = el.parentElement) {
+      if (el.matches(FELD) && !(el instanceof HTMLInputElement && ['button', 'submit'].includes(el.type))) return null;
+      const text = knopfText(el);
+      if (text.length > TEXT_MAX) return null;
+      if (SPEICHERN.test(text)) return el;
+    }
+    return null;
+  }
+
+  function fremdeFelder(bereich) {
+    return [...document.querySelectorAll(KANDIDAT)].filter((input) => istFremd(input) && (!bereich || bereich.contains(input)));
+  }
+
+  function zumFeld([erstes]) {
+    markieren(erstes);
     erstes.scrollIntoView({ block: 'center' });
     erstes.focus();
     if (offen?.input !== erstes) oeffnen(erstes, feldVonInput(erstes));
   }
-  window.addEventListener('click', speichernPruefen, true);
-  window.addEventListener('submit', speichernPruefen, true);
+
+  // Ohne Freitext lässt sich der Beleg nicht speichern, solange KOST1/KOST2 einen Wert außerhalb
+  // der Liste hat (etwa von DATEV vorbelegt oder vor Belegtext eingetragen). Abgefangen wird jedes
+  // Zeigerereignis am Knopf, weil DATEV auch auf mousedown reagieren kann; ins Feld gesprungen
+  // wird beim Klick.
+  for (const art of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'dblclick']) {
+    window.addEventListener(art, (event) => {
+      if (einstellungen.freitext || !speicherKnopf(event.target)) return;
+      const fremd = fremdeFelder(null);
+      if (!fremd.length) return;
+      abfangen(event);
+      if (art === 'click') zumFeld(fremd);
+    }, true);
+  }
+
+  window.addEventListener('keydown', (event) => {
+    if (einstellungen.freitext || (event.key !== 'Enter' && event.key !== ' ') || !speicherKnopf(event.target)) return;
+    const fremd = fremdeFelder(null);
+    if (!fremd.length) return;
+    abfangen(event);
+    zumFeld(fremd);
+  }, true);
+
+  window.addEventListener('submit', (event) => {
+    if (einstellungen.freitext) return;
+    const fremd = fremdeFelder(event.target);
+    if (!fremd.length) return;
+    abfangen(event);
+    zumFeld(fremd);
+  }, true);
 
   window.addEventListener('scroll', positionieren, true);
   window.addEventListener('resize', positionieren);
@@ -408,6 +512,15 @@
   chrome.storage.onChanged.addListener((aenderungen, bereich) => {
     if (bereich === 'local' && aenderungen[SPEICHER]) uebernehmen(aenderungen[SPEICHER].newValue);
   });
+
+  // DATEV setzt Feldwerte auch ohne DOM-Änderung (Vorbelegung, Belegwechsel); die rote Markierung
+  // wird deshalb regelmäßig nachgezogen. Kostet nur einen Blick auf zwei Felder.
+  setInterval(() => {
+    for (const input of erkannt) {
+      if (input.isConnected) markieren(input);
+      else erkannt.delete(input);
+    }
+  }, 500);
 
   new MutationObserver(spaeterDurchsuchen).observe(document.documentElement, { childList: true, subtree: true });
 })();

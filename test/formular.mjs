@@ -3,18 +3,20 @@
  * an einem Nachbau, ohne DATEV.
  *
  *   - neu (duo-belege): Formular im Seitenpanel nach Angular-Material-Art (mat-form-field, label for),
- *     CSP wie in DUo, Felder erscheinen erst nach dem Laden
- *   - bisher (duo-belegebank): Formular nach AngularJS-Art; KOST1 wie im echten Formular in
- *     verschachtelten div mit eingerücktem Beschriftungstext „KOST1:“ (Container-Text roh über
- *     40 Zeichen), KOST2 mit label ohne for im selben Container
- * Ein Knopf „Speichern und weiter“ zählt nur mit; geprüft wird, dass er bei einem Wert außerhalb
- * der Liste nicht auslöst. Zusätzlich ein Feld ohne Beschriftung, das nur an seiner id („field_KOST_2“ wie im echten
- * Formular der bisherigen Ansicht) zu erkennen ist.
- * Beide Nachbauten führen ein Modell, das wie DATEVs Formular nur über input-Ereignisse erfährt,
- * was im Feld steht. Geprüft wird, dass Tippen nur die Liste filtert, die Auswahl per Enter, Pfeil
- * und Maus Feld und Modell setzt, Backspace leert, Einfügen nichts ins Feld bringt, fremde Werte
- * rot markiert werden, Speichern mit fremdem Wert gesperrt ist, andere Felder unberührt bleiben und
- * der Freitext-Schalter wirkt.
+ *     CSP wie in DUo, Felder erscheinen erst nach dem Laden; das Modell erfährt den Wert über
+ *     input-Ereignisse; „Speichern und weiter“ ist ein <button> mit click-Handler
+ *   - bisher (duo-belegebank): echtes AngularJS wie in DUo. KOST1 in verschachtelten div wie im
+ *     echten Formular, Beschriftung „KOST1:“ als eingerückter Text (roh über 40 Zeichen), KOST2 mit
+ *     label ohne for. Die Felder verhalten sich wie im Live-Test vom 13.12.2026 beobachtet: Sie
+ *     verarbeiten Tasten selbst, ignorieren input/change und zeigen beim Verlassen wieder den
+ *     Modellwert. „Speichern und weiter“ ist ein div mit ng-mousedown.
+ * Zusätzlich ein Feld ohne Beschriftung, das nur an seiner id („field_KOST_2“ wie im echten
+ * Formular der bisherigen Ansicht) zu erkennen ist. Geprüft wird jeweils am Modell, nicht nur am
+ * sichtbaren Feld: Tippen filtert nur die Liste und erreicht das Modell nicht, die Auswahl per
+ * Enter, Pfeil und Maus setzt Feld und Modell (auch nach Verlassen des Felds), Backspace leert,
+ * Einfügen bringt nichts ins Feld, fremde Werte werden rot markiert, „Speichern und weiter“ löst
+ * bei einem Wert außerhalb der Liste nicht aus, andere Felder bleiben unberührt und der
+ * Freitext-Schalter wirkt.
  *
  * Die bisherige Ansicht braucht in der Erweiterung den optionalen Zugriff auf duo-belegebank, den
  * der Nutzer in den Optionen per Chrome-Abfrage erteilt. Die lässt sich headless nicht bestätigen;
@@ -58,24 +60,54 @@ ${SPEICHERN}
   }, 300);
 </script></body></html>`;
 
-const FORMULAR_BISHER = `<!doctype html><html><head><meta charset="utf-8"></head><body style="padding:20px">
-${MODELL}
-<table><tr><td>Sachkonto:</td><td><input id="konto" type="text"></td></tr></table>
+const FORMULAR_BISHER = `<!doctype html><html><head><meta charset="utf-8"><script src="/angular.min.js"></script></head>
+<body style="padding:20px" ng-app="belegebank" ng-controller="Erfassung">
+<table><tr><td>Sachkonto:</td><td><input id="konto" type="text" ng-model="beleg.konto"></td></tr></table>
 <div class="erfassungsZeile">
           <div class="datevLabel">
             KOST1:
           </div>
-          <div class="datevInputFrame">
-            <div class="datevFrameInner">
-              <div class="datevInputTypeText textErfassungsFeldTextInput">
-                <input id="k1" class="datevInputField" ng-model="beleg.kost1" type="text">
-              </div>
-            </div>
-          </div>
+          <datev-text feld-id="k1" ng-model="beleg.kost1"></datev-text>
         </div>
-<div class="form-group"><label>Kostenstelle 2:</label><div><input id="k2" ng-model="beleg.kost2" type="text" value="ZZ"></div></div>
+<div class="form-group"><label>Kostenstelle 2:</label><div><datev-text feld-id="k2" ng-model="beleg.kost2"></datev-text></div></div>
 <div class="form-group"><label>Buchungstext</label><div><input id="text" ng-model="beleg.text" type="text"></div></div>
-${SPEICHERN}
+<div id="speichern" class="datevButton" ng-mousedown="speichern()"><span>Speichern und weiter</span></div>
+<script>
+  angular.module('belegebank', [])
+    .controller('Erfassung', function ($scope) {
+      $scope.beleg = { konto: '', kost1: '', kost2: 'ZZ', text: '' };
+      window.gespeichert = 0;
+      window.modell = {};
+      $scope.speichern = () => { window.gespeichert++; };
+      $scope.$watch('beleg', (b) => { window.modell = { k1: b.kost1, k2: b.kost2, text: b.text }; }, true);
+    })
+    // Nachbau von DATEVs Textfeld: verarbeitet Tasten selbst (keypress fügt ein, Backspace löscht),
+    // hört nicht auf input/change und zeigt beim Verlassen wieder den Wert aus dem Modell.
+    .directive('datevText', () => ({
+      restrict: 'E',
+      require: 'ngModel',
+      template: '<div class="datevInputFrame"><div class="datevFrameInner"><div class="datevInputTypeText textErfassungsFeldTextInput">'
+        + '<input class="datevInputField" type="text"></div></div></div>',
+      link(scope, element, attrs, ngModel) {
+        const input = element.find('input');
+        const el = input[0];
+        input.attr('id', attrs.feldId);
+        ngModel.$render = () => { input.val(ngModel.$viewValue ?? ''); };
+        const setzen = (v) => { input.val(v); scope.$apply(() => ngModel.$setViewValue(v)); };
+        input.on('keypress', (e) => {
+          if (e.key.length !== 1) return;
+          e.preventDefault();
+          setzen(el.value.slice(0, el.selectionStart) + e.key + el.value.slice(el.selectionEnd));
+        });
+        input.on('keydown', (e) => {
+          if (e.key !== 'Backspace') return;
+          e.preventDefault();
+          setzen(el.selectionStart !== el.selectionEnd ? el.value.slice(0, el.selectionStart) + el.value.slice(el.selectionEnd) : el.value.slice(0, -1));
+        });
+        input.on('blur', () => ngModel.$render());
+      },
+    }));
+</script>
 </body></html>`;
 
 const ANSICHTEN = [
@@ -180,7 +212,7 @@ const SCHRITTE = [
   }],
   ['Tippen filtert nur', async (page) => {
     await page.keyboard.type('Wer');
-    pruefen(await wert(page, 'k1') === '', `Feld „${await wert(page, 'k1')}“`);
+    pruefen(await wert(page, 'k1') === '' && !await modell(page, 'k1'), `Feld/Modell ${await wert(page, 'k1')}/${await modell(page, 'k1')}`);
     const o = await optionen(page);
     pruefen(o.length === 1 && o[0] === '4711Werkstatt', `Optionen ${JSON.stringify(o)}`);
   }],
@@ -198,6 +230,7 @@ const SCHRITTE = [
     const gespeichert = await page.evaluate(() => window.gespeichert);
     const fokus = await page.evaluate(() => document.activeElement?.id);
     const kopf = await page.textContent('.belegtext-kost-kopf');
+    const vorschlaege = (await optionen(page)).length;
     await page.keyboard.press('Escape');
     pruefen(gespeichert === 0, 'Speichern ausgelöst');
     pruefen(fokus === 'k2' && kopf.includes('„ZZ“ steht nicht in Ihrer Liste'), `Fokus ${fokus}, Kopf „${kopf}“`);
@@ -235,6 +268,12 @@ const SCHRITTE = [
     await page.keyboard.press('Escape');
     pruefen(!await offen(page), 'Liste noch offen');
   }],
+  ['Auswahl bleibt nach Verlassen', async (page) => {
+    await page.click('#text');
+    const k1 = `${await wert(page, 'k1')}/${await modell(page, 'k1')}`;
+    const k2 = `${await wert(page, 'k2')}/${await modell(page, 'k2')}`;
+    pruefen(k1 === '200/200' && k2 === 'A1/A1', `Feld/Modell KOST1 ${k1}, KOST2 ${k2}`);
+  }],
   ['Andere Felder unberührt', async (page) => {
     await page.click('#text');
     await page.keyboard.type('abc');
@@ -247,8 +286,12 @@ const SCHRITTE = [
     await page.click('#k1');
     await page.keyboard.press('Control+A');
     await page.keyboard.type('555');
-    pruefen(await wert(page, 'k1') === '555' && await modell(page, 'k1') === '555', `Feld/Modell ${await wert(page, 'k1')}/${await modell(page, 'k1')}`);
+    const kopf = await page.textContent('.belegtext-kost-kopf');
+    const vorschlaege = (await optionen(page)).length;
+    await page.keyboard.press('Escape');
     await page.click('#text');
+    pruefen(await wert(page, 'k1') === '555' && await modell(page, 'k1') === '555', `Feld/Modell ${await wert(page, 'k1')}/${await modell(page, 'k1')}`);
+    pruefen(kopf.includes('Vorschläge') && vorschlaege === 0, `Liste folgt dem Feld nicht: „${kopf}“`);
     pruefen(!await fremd(page, 'k1'), '555 markiert trotz Freitext');
   }],
 ];
@@ -257,12 +300,12 @@ let fehler = 0;
 try {
   // Registrierung für duo-belegebank abwarten (background.js nach onInstalled).
   await sw.evaluate(async () => {
-    while (!(await chrome.scripting.getRegisteredContentScripts()).length) await new Promise((r) => setTimeout(r, 50));
+    while ((await chrome.scripting.getRegisteredContentScripts()).length < 2) await new Promise((r) => setTimeout(r, 50));
   });
   for (const ansicht of ANSICHTEN) {
-    await context.route(`${ansicht.origin}/**`, (route) => route.fulfill({
-      body: ansicht.html, contentType: 'text/html', headers: ansicht.csp ? { 'content-security-policy': ansicht.csp } : {},
-    }));
+    await context.route(`${ansicht.origin}/**`, (route) => route.fulfill(route.request().url().endsWith('/angular.min.js')
+      ? { path: join(root, 'node_modules/angular/angular.min.js'), contentType: 'text/javascript' }
+      : { body: ansicht.html, contentType: 'text/html', headers: ansicht.csp ? { 'content-security-policy': ansicht.csp } : {} }));
     const page = await context.newPage();
     await page.goto(`${ansicht.origin}/beleg`);
     await page.waitForSelector('#k1');

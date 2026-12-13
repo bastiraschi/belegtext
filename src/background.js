@@ -12,7 +12,8 @@
  *
  * Und er registriert die KOST1/KOST2-Auswahl (src/kostenstellen.js) für das Erfassungsformular der
  * bisherigen Belegansicht (Frame duo-belegebank.apps.datev.de), sobald der Nutzer dafür in den
- * Optionen den optionalen Zugriff erteilt hat (Berechtigung „scripting“); wird der Zugriff
+ * Optionen den optionalen Zugriff erteilt hat (Berechtigung „scripting“), samt dem Teil in der Seite
+ * (src/kostenstellen-seite.js), der den gewählten Wert in DATEVs AngularJS-Modell setzt; wird der Zugriff
  * entzogen, entfernt er die Registrierung wieder. In der neuen Ansicht steht das Script im Manifest.
  */
 'use strict';
@@ -23,23 +24,44 @@ const OCR_URL = chrome.runtime.getURL('src/ocr.html');
 
 chrome.runtime.setUninstallURL(`${SITE}/feedback/?v=${VERSION}`);
 
-const BELEGEBANK = {
-  id: 'kostenstellen-belegebank',
-  matches: ['https://duo-belegebank.apps.datev.de/*'],
-  js: ['src/kostenstellen.js'],
-  css: ['src/kostenstellen.css'],
-  allFrames: true,
-  runAt: 'document_idle',
-};
+const BELEGEBANK_ADRESSE = ['https://duo-belegebank.apps.datev.de/*'];
+// Auswahl in der isolierten Welt, dazu der Teil in der Seite, der den Wert in DATEVs AngularJS-Modell setzt.
+const BELEGEBANK = [
+  {
+    id: 'kostenstellen-belegebank',
+    matches: BELEGEBANK_ADRESSE,
+    js: ['src/kostenstellen.js'],
+    css: ['src/kostenstellen.css'],
+    allFrames: true,
+    runAt: 'document_idle',
+  },
+  {
+    id: 'kostenstellen-belegebank-seite',
+    matches: BELEGEBANK_ADRESSE,
+    js: ['src/kostenstellen-seite.js'],
+    world: 'MAIN',
+    allFrames: true,
+    runAt: 'document_idle',
+  },
+];
+const BELEGEBANK_IDS = BELEGEBANK.map((s) => s.id);
+
+async function belegebankStand() {
+  const registriert = await chrome.scripting.getRegisteredContentScripts({ ids: BELEGEBANK_IDS });
+  return {
+    erlaubt: await chrome.permissions.contains({ origins: BELEGEBANK_ADRESSE }),
+    registriert: registriert.length === BELEGEBANK.length,
+    vorhanden: registriert.map((s) => s.id),
+  };
+}
 
 /** Registrierung an den erteilten Zugriff angleichen; Aufrufe nacheinander, damit keine doppelt registriert. */
 let abgleich = Promise.resolve();
 function belegebankAbgleichen() {
   abgleich = abgleich.then(async () => {
-    const erlaubt = await chrome.permissions.contains({ origins: BELEGEBANK.matches });
-    const registriert = (await chrome.scripting.getRegisteredContentScripts({ ids: [BELEGEBANK.id] })).length > 0;
-    if (erlaubt && !registriert) await chrome.scripting.registerContentScripts([BELEGEBANK]);
-    if (!erlaubt && registriert) await chrome.scripting.unregisterContentScripts({ ids: [BELEGEBANK.id] });
+    const { erlaubt, vorhanden } = await belegebankStand();
+    if (vorhanden.length) await chrome.scripting.unregisterContentScripts({ ids: vorhanden });
+    if (erlaubt) await chrome.scripting.registerContentScripts(BELEGEBANK);
   }).catch((err) => console.error('Belegtext: KOST-Auswahl für die bisherige Ansicht', err));
   return abgleich;
 }
@@ -56,11 +78,8 @@ chrome.runtime.onStartup.addListener(belegebankAbgleichen);
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.ziel !== 'kost-zugriff' || sender.url !== chrome.runtime.getURL('src/optionen.html')) return false;
   belegebankAbgleichen()
-    .then(async () => ({
-      erlaubt: await chrome.permissions.contains({ origins: BELEGEBANK.matches }),
-      registriert: (await chrome.scripting.getRegisteredContentScripts({ ids: [BELEGEBANK.id] })).length > 0,
-    }))
-    .then(sendResponse);
+    .then(belegebankStand)
+    .then(({ erlaubt, registriert }) => sendResponse({ erlaubt, registriert }));
   return true;
 });
 chrome.permissions.onAdded.addListener(belegebankAbgleichen);
