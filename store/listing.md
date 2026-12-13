@@ -12,8 +12,8 @@ Gilt für Chrome Web Store und Microsoft Edge Add-ons. Hochgeladen wird `belegte
 - **Herausgeber:** rasch.finance
 - **Projektseite (Website):** https://rasch.finance/belegtext/
 - **Support:** belegtext@rasch.finance (Support-URL: https://rasch.finance/belegtext/#faq)
-- **Datenschutzerklärung (URL):** https://github.com/bastiraschi/belegtext/blob/main/PRIVACY.md
-- **Grafiken:** Symbol `icons/icon-128.png`, kleine Werbekachel `store/kachel-440x280.png`, Screenshots 1280×800 (siehe `screenshots.md`)
+- **Datenschutzerklärung (URL):** https://rasch.finance/datenschutz.html (Abschnitt „Browser-Erweiterung Belegtext“; den GitHub-Link hat der Chrome Web Store als nicht erreichbar abgelehnt)
+- **Grafiken:** Symbol `icons/icon-128.png` (Edge: „Erweiterungslogo“, mindestens 128×128), kleine Werbekachel `store/kachel-440x280.png`, Screenshots 1280×800 (siehe `screenshots.md`)
 
 ## Ausführliche Beschreibung
 
@@ -64,7 +64,20 @@ HINWEISE
 - **Optionsseite (`options_ui`):** Pflege der KOST1/KOST2-Listen (Berechtigung `storage`) und Knopf für den optionalen Zugriff auf das Formular der bisherigen Ansicht. Sendet nichts.
 - **Datennutzung:** Keine der Kategorien ankreuzen (es werden keine Daten erhoben).
 - **Bestätigungen:** alle drei Erklärungen bestätigen (kein Verkauf, keine zweckfremde Nutzung, keine Bonitätsprüfung).
-- **Datenschutzerklärung (URL):** https://github.com/bastiraschi/belegtext/blob/main/PRIVACY.md
+- **Datenschutzerklärung (URL):** https://rasch.finance/datenschutz.html
+
+## Nur Edge (Partner Center)
+
+Das Partner Center fragt einige Dinge anders als das Chrome-Dashboard. Alles andere wird 1:1 aus den Abschnitten oben übernommen.
+
+- **Verfügbarkeit:** Öffentlich, alle Märkte (Voreinstellung lassen).
+- **Eigenschaften:** Kategorie „Produktivität“; Website https://rasch.finance/belegtext/; Supportkontakt belegtext@rasch.finance; „Nicht jugendfreie Inhalte“ nicht ankreuzen.
+- **Datenschutz:** „Einziger Zweck“ wie oben. Je Berechtigung ein Begründungsfeld: `offscreen`, `storage`, `scripting`, Hostzugriff und optionaler Hostzugriff mit den Texten oben. Remote-Code: Nein. Datennutzung: nichts ankreuzen, Erklärungen bestätigen.
+- **Suchbegriffe** (höchstens 7, je höchstens 30 Zeichen, zusammen höchstens 21 Wörter):
+  `DATEV` · `Unternehmen online` · `DUo` · `Beleg Text kopieren` · `Rechnung OCR` · `IBAN kopieren` · `Kostenstelle KOST`
+- **Screenshots:** dieselben wie im Chrome Web Store (1280×800, höchstens 6).
+- **Hinweise für die Zertifizierung:** Text aus „Testanweisungen“ unten. Edge hat kein Feld für Benutzername und Passwort; der Satz „No test account possible“ steht deshalb im Text.
+- Die Kurzbeschreibung lässt sich in Edge nicht eintragen, sie kommt aus `description` im Manifest.
 
 ## Testanweisungen (Chrome-Reiter „Testanweisungen“, Edge „Hinweise für die Zertifizierung“)
 
@@ -84,6 +97,6 @@ Im Chrome Web Store kommen Telefonnummer und Anschrift aus der Händlerverifizie
 
 ## Ablauf
 
-1. Chrome: https://chrome.google.com/webstore/devconsole – einmalig 5 USD Registrierung, dann „Neues Element“ → ZIP hochladen → Einträge ausfüllen → zur Prüfung einreichen.
-2. Edge: https://partner.microsoft.com/dashboard/microsoftedge – kostenlos, gleiches ZIP, gleiche Texte.
+1. Chrome: https://chrome.google.com/webstore/devconsole – Updates laufen über den Release-Workflow (siehe CLAUDE.md, Abschnitt Release).
+2. Edge: https://partner.microsoft.com/dashboard/microsoftedge/overview – kostenlos, Konto als **Einzelperson** (nicht als Unternehmen: rasch.finance ist ein gemeinsamer Auftritt zweier Einzelunternehmer ohne Registereintrag, die Unternehmensprüfung verlangt aber einen eingetragenen Firmennamen). Gleiches ZIP, Texte wie oben und unter „Nur Edge“. Die erste Einreichung geht nur im Partner Center; Updates könnten danach per Edge Add-ons API laufen (API-Schlüssel verfällt alle 72 Tage).
 3. Nach Freigabe die Store-Links in README und auf der Projektseite (rasch.finance/belegtext) eintragen.
