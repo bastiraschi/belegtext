@@ -15,11 +15,13 @@ const BELEGEBANK = { origins: ['https://duo-belegebank.apps.datev.de/*'] };
 const FELDER = ['kost1', 'kost2'];
 /*
  * Zulässig laut DATEV-Hilfe Dok.-Nr. 9264547 (Kostenstelle/-träger anlegen): Ziffern, Buchstaben a–z
- * und A–Z ohne Umlaute, Leerzeichen. Höchstens 36 Zeichen (Buchungsstapel, Dok.-Nr. 1003221); die
- * im KOST-System eingestellte Länge kann kürzer sein, die kennt Belegtext nicht.
+ * und A–Z ohne Umlaute, Leerzeichen. Länge laut Dok.-Nr. 9240176: standardmäßig 8 Stellen, je
+ * Mandant in Stufen auf höchstens 36 erweiterbar. Belegtext kennt die Einstellung des Mandanten
+ * nicht; der Nutzer trägt sie ein, ohne Angabe gilt DATEVs Standard.
  */
 const UNZULAESSIG = /[^0-9A-Za-z ]/g;
-const ID_LAENGE = 36;
+const LAENGE_STANDARD = 8;
+const LAENGE_MAX = 36;
 /** Trenner zwischen ID und Name beim Einfügen mehrerer Zeilen (Excel: Tabulator). */
 const TRENNER = /^([^;,\t]*)(?:[;,\t](.*))?$/;
 
@@ -29,6 +31,13 @@ const freitext = document.getElementById('freitext');
 const zugriff = document.getElementById('zugriff');
 const zugriffStatus = document.getElementById('zugriff-status');
 const vorlage = document.getElementById('zeile');
+const laengeFeld = document.getElementById('laenge');
+
+/** Eingestellte Länge der Kostenstellen, auf DATEVs Spanne 8–36 begrenzt. */
+function idLaenge() {
+  const wert = Math.round(Number(laengeFeld.value));
+  return Math.min(LAENGE_MAX, Math.max(LAENGE_STANDARD, wert || LAENGE_STANDARD));
+}
 
 const bereich = (feld) => document.querySelector(`.liste[data-feld="${feld}"]`);
 const zeilen = (feld) => [...bereich(feld).querySelectorAll('tbody tr')];
@@ -42,6 +51,7 @@ function meldung(text, art) {
 function zeileEinfuegen(feld, eintrag, vor = null) {
   const tr = vorlage.content.firstElementChild.cloneNode(true);
   tr.querySelector('.id').value = eintrag.id;
+  tr.querySelector('.id').maxLength = idLaenge();
   tr.querySelector('.name').value = eintrag.name;
   bereich(feld).querySelector('tbody').insertBefore(tr, vor);
   return tr;
@@ -72,11 +82,12 @@ function aktualisieren(feld) {
   const gesehen = new Set();
   zeilen(feld).forEach((tr, index) => {
     const zelle = tr.querySelector('.id');
+    zelle.maxLength = idLaenge();
     const id = zelle.value.trim();
     let text = '';
     if (!id && tr.querySelector('.name').value.trim()) text = 'ID fehlt';
     else if (/[^0-9A-Za-z ]/.test(id)) text = `ID „${id}“ enthält unzulässige Zeichen`;
-    else if (id.length > ID_LAENGE) text = `ID „${id}“ länger als ${ID_LAENGE} Zeichen`;
+    else if (id.length > idLaenge()) text = `ID „${id}“ länger als ${idLaenge()} Zeichen`;
     else if (id && gesehen.has(id.toLowerCase())) text = `ID „${id}“ doppelt (Groß-/Kleinschreibung unterscheidet DATEV nicht)`;
     if (id) gesehen.add(id.toLowerCase());
     zelle.classList.toggle('fehlerhaft', Boolean(text));
@@ -110,7 +121,7 @@ formular.addEventListener('paste', (event) => {
   if (!mehrere) {
     const sauber = text.replace(UNZULAESSIG, '');
     zelle.setRangeText(sauber, zelle.selectionStart, zelle.selectionEnd, 'end');
-    zelle.value = zelle.value.slice(0, ID_LAENGE);
+    zelle.value = zelle.value.slice(0, idLaenge());
     if (sauber !== text) meldung('Unzulässige Zeichen beim Einfügen entfernt. Bitte prüfen.', 'fehler');
   } else {
     // Mehrere Zeilen (z. B. zwei Spalten aus Excel): je Zeile ein Eintrag, ab der aktuellen Zeile.
@@ -119,7 +130,7 @@ formular.addEventListener('paste', (event) => {
     for (const zeile of text.split(/\r?\n/)) {
       if (!zeile.trim()) continue;
       const [, roh, name = ''] = TRENNER.exec(zeile);
-      const id = roh.trim().replace(UNZULAESSIG, '').slice(0, ID_LAENGE);
+      const id = roh.trim().replace(UNZULAESSIG, '').slice(0, idLaenge());
       if (id !== roh.trim()) geaendert.push(roh.trim());
       if (!tr || !leer(tr)) tr = zeileEinfuegen(feld, { id: '', name: '' }, tr ? tr.nextElementSibling : null);
       tr.querySelector('.id').value = id;
@@ -133,6 +144,10 @@ formular.addEventListener('paste', (event) => {
 });
 
 formular.addEventListener('input', (event) => {
+  if (event.target === laengeFeld) {
+    FELDER.forEach(aktualisieren);
+    return;
+  }
   const liste = event.target.closest?.('.liste');
   if (liste) aktualisieren(liste.dataset.feld);
 });
@@ -158,6 +173,7 @@ formular.addEventListener('click', async (event) => {
 
 async function laden() {
   const wert = (await chrome.storage.local.get(SPEICHER))[SPEICHER];
+  laengeFeld.value = wert?.laenge ?? LAENGE_STANDARD;
   for (const feld of FELDER) anzeigen(feld, wert?.[feld] ?? []);
   freitext.checked = wert?.freitext ?? false;
 }
@@ -169,7 +185,8 @@ formular.addEventListener('submit', async (event) => {
     meldung(`Nicht gespeichert: ${fehler.join('; ')}`, 'fehler');
     return;
   }
-  const wert = { freitext: freitext.checked };
+  laengeFeld.value = idLaenge();
+  const wert = { freitext: freitext.checked, laenge: idLaenge() };
   for (const feld of FELDER) wert[feld] = eintraegeVon(feld);
   await chrome.storage.local.set({ [SPEICHER]: wert });
   for (const feld of FELDER) anzeigen(feld, wert[feld]);

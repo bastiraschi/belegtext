@@ -20,6 +20,11 @@
     </p>
 
     <form id="formular">
+      <label class="laenge">
+        <span>Länge der Kostenstellen in Ihrem Mandanten</span>
+        <input type="number" id="laenge" min="8" max="36" step="1" required>
+        <small>DATEV-Standard sind 8 Stellen; die Kanzlei kann sie im KOST-System auf bis zu 36 Stellen erhöhen. Im Zweifel bei der Kanzlei nachfragen.</small>
+      </label>
       <div class="listen">
         <section class="liste" data-feld="kost1">
           <h2>KOST1 <small class="anzahl"></small></h2>
@@ -46,15 +51,14 @@
       </div>
       <template id="zeile">
         <tr>
-          <td><input class="id" aria-label="ID" spellcheck="false" maxlength="36"></td>
+          <td><input class="id" aria-label="ID" spellcheck="false"></td>
           <td><input class="name" aria-label="Name"></td>
           <td><button type="button" class="weg" aria-label="Zeile entfernen" title="Zeile entfernen">&times;</button></td>
         </tr>
       </template>
       <p class="hinweis">
         Pro Zeile eine ID und ihr Name. Erlaubt sind in der ID wie in DATEV nur Ziffern, Buchstaben ohne Umlaute und
-        Leerzeichen, höchstens 36 Zeichen; ist im KOST-System Ihrer Kanzlei eine kürzere Länge eingestellt (oft 8), halten
-        Sie sich an diese. Zwei Spalten aus Excel (ID und Name) lassen sich in eine ID-Zelle einfügen, jede Zeile wird
+        Leerzeichen, höchstens so viele Zeichen wie oben eingestellt. Zwei Spalten aus Excel (ID und Name) lassen sich in eine ID-Zelle einfügen, jede Zeile wird
         zu einem Eintrag. „Liste kopieren“ legt die Liste in die Zwischenablage, etwa für einen anderen Rechner oder Excel.
       </p>
 

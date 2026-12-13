@@ -128,13 +128,13 @@ const SCHRITTE = [
     await seite.keyboard.press('Control+A');
     await seite.keyboard.type('1-0.Ü/7 a');
     const getippt = await zelle.inputValue();
-    // Eingefügt: unzulässige Zeichen fallen weg, Name bleibt mit Komma erhalten.
+    // Eingefügt: unzulässige Zeichen fallen weg, Name bleibt mit Komma erhalten, ID auf DATEVs Standardlänge 8 gekürzt.
     await einfuegen(seite, 'kost2', 'K-1,Name, mit Komma\n' + '9'.repeat(40) + ';Lang');
     const ids = await seite.$$eval('.liste[data-feld="kost2"] .id', (els) => els.map((e) => e.value));
     const namen = await seite.$$eval('.liste[data-feld="kost2"] .name', (els) => els.map((e) => e.value));
     await seite.close();
     pruefen(getippt === '107 a', `Getippt „${getippt}“`);
-    pruefen(ids[0] === 'K1' && namen[0] === 'Name, mit Komma' && ids[1] === '9'.repeat(36), `Eingefügt ${JSON.stringify(ids)} ${JSON.stringify(namen)}`);
+    pruefen(ids[0] === 'K1' && namen[0] === 'Name, mit Komma' && ids[1] === '9'.repeat(8), `Eingefügt ${JSON.stringify(ids)} ${JSON.stringify(namen)}`);
   }],
   ['Listen speichern', async () => {
     const status = await optionenSetzen(KOST1, KOST2, false);

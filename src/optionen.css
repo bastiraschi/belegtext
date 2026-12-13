@@ -161,6 +161,32 @@ button.weg:hover {
   clip-path: inset(50%);
 }
 
+.laenge {
+  display: grid;
+  grid-template-columns: auto 80px;
+  gap: 4px 12px;
+  align-items: center;
+  margin: 16px 0;
+}
+
+.laenge span {
+  font-weight: 600;
+}
+
+.laenge input {
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+.laenge small {
+  grid-column: 1 / -1;
+  color: var(--text-2);
+}
+
 .schalter {
   display: flex;
   gap: 8px;
