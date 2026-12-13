@@ -13,7 +13,7 @@
  * Und er registriert die KOST1/KOST2-Auswahl (src/kostenstellen.js) für das Erfassungsformular der
  * bisherigen Belegansicht (Frame duo-belegebank.apps.datev.de), sobald der Nutzer dafür in den
  * Optionen den optionalen Zugriff erteilt hat (Berechtigung „scripting“), samt dem Teil in der Seite
- * (src/kostenstellen-seite.js), der den gewählten Wert in DATEVs AngularJS-Modell setzt; wird der Zugriff
+ * (src/kostenstellen-seite.js), der den gewählten Wert über DATEVs Dojo-Widget setzt; wird der Zugriff
  * entzogen, entfernt er die Registrierung wieder. In der neuen Ansicht steht das Script im Manifest.
  */
 'use strict';
@@ -25,7 +25,7 @@ const OCR_URL = chrome.runtime.getURL('src/ocr.html');
 chrome.runtime.setUninstallURL(`${SITE}/feedback/?v=${VERSION}`);
 
 const BELEGEBANK_ADRESSE = ['https://duo-belegebank.apps.datev.de/*'];
-// Auswahl in der isolierten Welt, dazu der Teil in der Seite, der den Wert in DATEVs AngularJS-Modell setzt.
+// Auswahl in der isolierten Welt, dazu der Teil in der Seite, der den Wert über DATEVs Dojo-Widget setzt.
 const BELEGEBANK = [
   {
     id: 'kostenstellen-belegebank',

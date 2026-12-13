@@ -149,9 +149,9 @@
 
   /**
    * Schreibt den Wert ins Feld und in DATEVs Modell. Angular (neue Ansicht) übernimmt ihn über
-   * input/change. DATEVs AngularJS-Formular (bisherige Ansicht) hält den Wert in seinem eigenen
-   * Modell, das aus der isolierten Welt nicht erreichbar ist: dort setzt ihn
-   * src/kostenstellen-seite.js in der MAIN-World über AngularJS, beauftragt per Ereignis
+   * input/change. DATEVs Felder in der bisherigen Ansicht sind Dojo-Widgets, die den Wert selbst
+   * halten und aus der isolierten Welt nicht erreichbar sind: dort setzt ihn
+   * src/kostenstellen-seite.js in der MAIN-World über das Widget, beauftragt per Ereignis
    * „belegtext-kost-wert“, Wert im Attribut (Attribute teilen beide Welten, Objekte nicht).
    */
   function schreiben(input, wert) {
@@ -439,7 +439,7 @@
   /**
    * Element, das den Beleg speichert oder bereitstellt: das Ziel oder einer der nächsten
    * Vorfahren mit kurzem Text „… Speichern …“/„Bereitstellen“. DATEVs Knöpfe sind nicht
-   * zwingend <button> (AngularJS: ng-click an div oder span).
+   * zwingend <button> (Handler an div oder span).
    */
   function speicherKnopf(ziel) {
     let el = ziel instanceof Element ? ziel : null;

@@ -5,11 +5,11 @@
  *   - neu (duo-belege): Formular im Seitenpanel nach Angular-Material-Art (mat-form-field, label for),
  *     CSP wie in DUo, Felder erscheinen erst nach dem Laden; das Modell erfährt den Wert über
  *     input-Ereignisse; „Speichern und weiter“ ist ein <button> mit click-Handler
- *   - bisher (duo-belegebank): echtes AngularJS wie in DUo. KOST1 in verschachtelten div wie im
- *     echten Formular, Beschriftung „KOST1:“ als eingerückter Text (roh über 40 Zeichen), KOST2 mit
- *     label ohne for. Die Felder verhalten sich wie im Live-Test vom 13.12.2026 beobachtet: Sie
- *     verarbeiten Tasten selbst, ignorieren input/change und zeigen beim Verlassen wieder den
- *     Modellwert. „Speichern und weiter“ ist ein div mit ng-mousedown.
+ *   - bisher (duo-belegebank): Felder als Dojo-Widgets (echtes Dojo/Dijit wie in DUo) im DOM des
+ *     echten Formulars, Beschriftung „KOST1:“ als eingerückter Text (roh über 40 Zeichen), KOST2
+ *     mit label ohne for. Die Widgets verhalten sich wie im Live-Test vom 13.12.2026 beobachtet:
+ *     Sie halten den Wert selbst, verarbeiten Tasten selbst, ignorieren input/change und zeigen
+ *     beim Verlassen wieder ihren Wert. „Speichern und weiter“ ist ein div mit mousedown-Handler.
  * Zusätzlich ein Feld ohne Beschriftung, das nur an seiner id („field_KOST_2“ wie im echten
  * Formular der bisherigen Ansicht) zu erkennen ist. Geprüft wird jeweils am Modell, nicht nur am
  * sichtbaren Feld: Tippen filtert nur die Liste und erreicht das Modell nicht, die Auswahl per
@@ -60,53 +60,63 @@ ${SPEICHERN}
   }, 300);
 </script></body></html>`;
 
-const FORMULAR_BISHER = `<!doctype html><html><head><meta charset="utf-8"><script src="/angular.min.js"></script></head>
-<body style="padding:20px" ng-app="belegebank" ng-controller="Erfassung">
-<table><tr><td>Sachkonto:</td><td><input id="konto" type="text" ng-model="beleg.konto"></td></tr></table>
+const FORMULAR_BISHER = `<!doctype html><html><head><meta charset="utf-8">
+<script>var dojoConfig = { async: true, packages: [{ name: 'dojo', location: '/dojo' }, { name: 'dijit', location: '/dijit' }] };</script>
+<script src="/dojo/dojo.js"></script></head>
+<body style="padding:20px">
+<table><tr><td>Sachkonto:</td><td><input id="konto" type="text"></td></tr></table>
 <div class="erfassungsZeile">
           <div class="datevLabel">
             KOST1:
           </div>
-          <datev-text feld-id="k1" ng-model="beleg.kost1"></datev-text>
+          <div id="k1-platz"></div>
         </div>
-<div class="form-group"><label>Kostenstelle 2:</label><div><datev-text feld-id="k2" ng-model="beleg.kost2"></datev-text></div></div>
-<div class="form-group"><label>Buchungstext</label><div><input id="text" ng-model="beleg.text" type="text"></div></div>
-<div id="speichern" class="datevButton" ng-mousedown="speichern()"><span>Speichern und weiter</span></div>
+<div class="form-group"><label>Kostenstelle 2:</label><div><div id="k2-platz"></div></div></div>
+<div class="form-group"><label>Buchungstext</label><div><input id="text" type="text"></div></div>
+<div id="speichern" class="datevButton"><span>Speichern und weiter</span></div>
 <script>
-  angular.module('belegebank', [])
-    .controller('Erfassung', function ($scope) {
-      $scope.beleg = { konto: '', kost1: '', kost2: 'ZZ', text: '' };
-      window.gespeichert = 0;
-      window.modell = {};
-      $scope.speichern = () => { window.gespeichert++; };
-      $scope.$watch('beleg', (b) => { window.modell = { k1: b.kost1, k2: b.kost2, text: b.text }; }, true);
-    })
-    // Nachbau von DATEVs Textfeld: verarbeitet Tasten selbst (keypress fügt ein, Backspace löscht),
-    // hört nicht auf input/change und zeigt beim Verlassen wieder den Wert aus dem Modell.
-    .directive('datevText', () => ({
-      restrict: 'E',
-      require: 'ngModel',
-      template: '<div class="datevInputFrame"><div class="datevFrameInner"><div class="datevInputTypeText textErfassungsFeldTextInput">'
-        + '<input class="datevInputField" type="text"></div></div></div>',
-      link(scope, element, attrs, ngModel) {
-        const input = element.find('input');
-        const el = input[0];
-        input.attr('id', attrs.feldId);
-        ngModel.$render = () => { input.val(ngModel.$viewValue ?? ''); };
-        const setzen = (v) => { input.val(v); scope.$apply(() => ngModel.$setViewValue(v)); };
-        input.on('keypress', (e) => {
-          if (e.key.length !== 1) return;
-          e.preventDefault();
-          setzen(el.value.slice(0, el.selectionStart) + e.key + el.value.slice(el.selectionEnd));
-        });
-        input.on('keydown', (e) => {
-          if (e.key !== 'Backspace') return;
-          e.preventDefault();
-          setzen(el.selectionStart !== el.selectionEnd ? el.value.slice(0, el.selectionStart) + el.value.slice(el.selectionEnd) : el.value.slice(0, -1));
-        });
-        input.on('blur', () => ngModel.$render());
-      },
-    }));
+  window.gespeichert = 0;
+  window.modell = { k1: '', k2: '', text: '' };
+  require(['dojo/_base/declare', 'dojo/on', 'dijit/_WidgetBase', 'dijit/_TemplatedMixin', 'dojo/domReady!'],
+    (declare, on, _WidgetBase, _TemplatedMixin) => {
+      // Nachbau von DATEVs Textfeld-Widget: hält den Wert im Widget, verarbeitet Tasten selbst
+      // (keypress fügt ein, Backspace löscht), hört nicht auf input/change und zeigt beim
+      // Verlassen wieder den Wert des Widgets. Gespeichert wird der Wert des Widgets.
+      const DatevText = declare([_WidgetBase, _TemplatedMixin], {
+        templateString: '<div class="datevInputFrame"><div class="datevFrameInner"><div class="datevInputTypeText textErfassungsFeldTextInput">'
+          + '<input class="datevInputField" type="text" data-dojo-attach-point="textbox,focusNode"></div></div></div>',
+        value: '',
+        feldId: '',
+        postCreate() {
+          this.inherited(arguments);
+          const el = this.textbox;
+          el.id = this.feldId;
+          this.own(
+            on(el, 'keypress', (e) => {
+              if (e.key.length !== 1) return;
+              e.preventDefault();
+              this.set('value', el.value.slice(0, el.selectionStart) + e.key + el.value.slice(el.selectionEnd), true);
+            }),
+            on(el, 'keydown', (e) => {
+              if (e.key !== 'Backspace') return;
+              e.preventDefault();
+              const v = el.selectionStart !== el.selectionEnd ? el.value.slice(0, el.selectionStart) + el.value.slice(el.selectionEnd) : el.value.slice(0, -1);
+              this.set('value', v, true);
+            }),
+            on(el, 'blur', () => { el.value = this.value; }),
+          );
+        },
+        _setValueAttr(v) {
+          this._set('value', v);
+          this.textbox.value = v;
+          window.modell[this.feldId] = v;
+        },
+      });
+      new DatevText({ feldId: 'k1', value: '' }, 'k1-platz');
+      new DatevText({ feldId: 'k2', value: 'ZZ' }, 'k2-platz');
+      on(document.getElementById('text'), 'input', (e) => { window.modell.text = e.target.value; });
+      on(document.getElementById('speichern'), 'mousedown', () => { window.gespeichert++; });
+    });
 </script>
 </body></html>`;
 
@@ -303,9 +313,12 @@ try {
     while ((await chrome.scripting.getRegisteredContentScripts()).length < 2) await new Promise((r) => setTimeout(r, 50));
   });
   for (const ansicht of ANSICHTEN) {
-    await context.route(`${ansicht.origin}/**`, (route) => route.fulfill(route.request().url().endsWith('/angular.min.js')
-      ? { path: join(root, 'node_modules/angular/angular.min.js'), contentType: 'text/javascript' }
-      : { body: ansicht.html, contentType: 'text/html', headers: ansicht.csp ? { 'content-security-policy': ansicht.csp } : {} }));
+    await context.route(`${ansicht.origin}/**`, (route) => {
+      const pfad = new URL(route.request().url()).pathname;
+      return route.fulfill(/^\/(dojo|dijit)\//.test(pfad)
+        ? { path: join(root, 'node_modules', pfad), contentType: 'text/javascript' }
+        : { body: ansicht.html, contentType: 'text/html', headers: ansicht.csp ? { 'content-security-policy': ansicht.csp } : {} });
+    });
     const page = await context.newPage();
     await page.goto(`${ansicht.origin}/beleg`);
     await page.waitForSelector('#k1');
