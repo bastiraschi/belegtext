@@ -7,10 +7,13 @@
   "scripts": {
     "test": "node --test test/*.test.mjs",
     "messen": "node test/ocr-messung.mjs",
-    "ansichten": "node test/ansichten.mjs"
+    "ansichten": "node test/ansichten.mjs",
+    "formular": "node test/formular.mjs"
   },
   "devDependencies": {
     "@napi-rs/canvas": "0.1.100",
+    "dijit": "1.17.3",
+    "dojo": "1.17.3",
     "pdfjs-dist": "5.4.54",
     "playwright": "1.63.0",
     "tesseract.js": "7.0.0"

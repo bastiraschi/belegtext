@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <title>Belegtext – KOST1/KOST2</title>
+  <link rel="stylesheet" href="optionen.css">
+  <script src="optionen.js" defer></script>
+</head>
+<body>
+  <header class="head">
+    <img src="../icons/icon-32.png" width="24" height="24" alt="">
+    <h1>Belegtext: KOST1 und KOST2 nur aus Ihrer Liste</h1>
+  </header>
+
+  <main>
+    <p class="intro">
+      Steht hier eine Liste, zeigt Belegtext im Erfassungsformular von Unternehmen online beim Feld KOST1 bzw. KOST2
+      eine Auswahl mit ID und Name. Tippen sucht in der Liste; ins Feld kommt nur ein gewählter Wert. So entstehen keine
+      abweichenden Schreibweisen durch Tippfehler. Ohne Liste bleibt das Feld wie gewohnt.
+    </p>
+
+    <form id="formular">
+      <label class="laenge">
+        <span>Länge der Kostenstellen in Ihrem Mandanten</span>
+        <input type="number" id="laenge" min="8" max="36" step="1" required>
+        <small>DATEV-Standard sind 8 Stellen; die Kanzlei kann sie im KOST-System auf bis zu 36 Stellen erhöhen. Im Zweifel bei der Kanzlei nachfragen.</small>
+      </label>
+      <div class="listen">
+        <section class="liste" data-feld="kost1">
+          <h2>KOST1 <small class="anzahl"></small></h2>
+          <table>
+            <thead><tr><th class="spalte-id">ID</th><th>Name</th><th class="spalte-weg"><span class="unsichtbar">Entfernen</span></th></tr></thead>
+            <tbody></tbody>
+          </table>
+          <p class="listen-aktionen">
+            <button type="button" class="neu">+ Zeile</button>
+            <button type="button" class="kopieren">Liste kopieren</button>
+          </p>
+        </section>
+        <section class="liste" data-feld="kost2">
+          <h2>KOST2 <small class="anzahl"></small></h2>
+          <table>
+            <thead><tr><th class="spalte-id">ID</th><th>Name</th><th class="spalte-weg"><span class="unsichtbar">Entfernen</span></th></tr></thead>
+            <tbody></tbody>
+          </table>
+          <p class="listen-aktionen">
+            <button type="button" class="neu">+ Zeile</button>
+            <button type="button" class="kopieren">Liste kopieren</button>
+          </p>
+        </section>
+      </div>
+      <template id="zeile">
+        <tr>
+          <td><input class="id" aria-label="ID" spellcheck="false"></td>
+          <td><input class="name" aria-label="Name"></td>
+          <td><button type="button" class="weg" aria-label="Zeile entfernen" title="Zeile entfernen">&times;</button></td>
+        </tr>
+      </template>
+      <p class="hinweis">
+        Pro Zeile eine ID und ihr Name. Erlaubt sind in der ID wie in DATEV nur Ziffern, Buchstaben ohne Umlaute und
+        Leerzeichen, höchstens so viele Zeichen wie oben eingestellt. Zwei Spalten aus Excel (ID und Name) lassen sich in eine ID-Zelle einfügen, jede Zeile wird
+        zu einem Eintrag. „Liste kopieren“ legt die Liste in die Zwischenablage, etwa für einen anderen Rechner oder Excel.
+      </p>
+
+      <p class="aktionen">
+        <button type="submit">Listen speichern</button>
+        <span id="status" role="status"></span>
+      </p>
+
+      <label class="schalter">
+        <input type="checkbox" id="freitext">
+        <span>Weitere Freitexteingaben erlauben <small>(wirkt sofort, ohne Speichern)</small></span>
+      </label>
+      <p id="freitext-status" class="hinweis" role="status"></p>
+    </form>
+
+    <section class="ansicht">
+      <h2>Bisherige Belegansicht</h2>
+      <p>
+        In der neuen Belegansicht wirkt die Auswahl sofort. In der bisherigen Ansicht liegt das Erfassungsformular auf
+        der Adresse <code>duo-belegebank.apps.datev.de</code>; dafür braucht Belegtext einmalig Ihre Zustimmung.
+        Belegtext liest und ändert dort nur die Felder KOST1 und KOST2.
+      </p>
+      <p class="aktionen">
+        <button type="button" id="zugriff"></button>
+        <span id="zugriff-status"></span>
+      </p>
+    </section>
+
+    <p class="privat">Die Listen bleiben in diesem Browser. Belegtext überträgt sie nicht.</p>
+  </main>
+</body>
+</html>

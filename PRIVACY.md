@@ -1,10 +1,10 @@
 # Datenschutzerklärung – Belegtext
 
-Stand: 8. Dezember 2026
+Stand: 13. Dezember 2026
 
 ## Kurzfassung
 
-Belegtext verarbeitet keine personenbezogenen Daten außerhalb Ihres Browsers. Die Erweiterung erhebt, speichert und überträgt keine Daten – weder an uns noch an Dritte.
+Belegtext verarbeitet keine personenbezogenen Daten außerhalb Ihres Browsers. Die Erweiterung erhebt und überträgt keine Daten – weder an uns noch an Dritte. Gespeichert werden nur die KOST1/KOST2-Listen, die Sie selbst in den Optionen eintragen, und zwar lokal in Ihrem Browser.
 
 ## Was die Erweiterung tut
 
@@ -16,6 +16,7 @@ Belegtext läuft ausschließlich in der Belegansicht von DATEV Unternehmen onlin
 - Kopierter Text landet nur dann in der Zwischenablage, wenn Sie selbst markieren oder doppelklicken.
 - Es gibt keine Analyse-, Tracking- oder Telemetriefunktionen.
 - In den Belegdetails setzt Belegtext beim Öffnen einer Auswahlliste mit Suchfeld (etwa „Geschäftspartner“) den Cursor ins Suchfeld und ergänzt Pfeiltasten, Enter und Escape. Dabei werden keine Werte gelesen, gespeichert oder übertragen; ausgewählt wird nur, was Sie selbst mit Enter oder Mausklick wählen.
+- Haben Sie in den Optionen eine Liste für KOST1 oder KOST2 hinterlegt, zeigt Belegtext am jeweiligen Feld des Erfassungsformulars eine Auswahl und trägt den gewählten Wert ins Feld ein. Die Listen liegen im lokalen Speicher der Erweiterung in Ihrem Browser (`chrome.storage.local`); sie werden nicht synchronisiert und nicht übertragen. Aus DATEV liest Belegtext dafür nur den aktuellen Inhalt dieser beiden Felder, um Werte außerhalb Ihrer Liste zu markieren und Speichern zu verhindern, solange so ein Wert eingetragen ist.
 
 ## Anleitung und Feedbackseite
 
@@ -23,7 +24,7 @@ Einmalig nach der Installation öffnet Belegtext die Anleitung `https://rasch.fi
 
 ## Berechtigungen
 
-Belegtext fordert eine Browser-Berechtigung an: „offscreen“. Damit läuft die lokale Texterkennung in einem unsichtbaren Dokument der Erweiterung statt in der DATEV-Seite; Chrome zeigt dafür keinen Hinweis an. Der Zugriff auf Webseiten ist technisch auf die oben genannten Adressen beschränkt; darauf weist Chrome bei der Installation hin („Kann Ihre Daten auf duo-belege.apps.datev.de und duo-belegbildanzeige.apps.datev.de lesen und ändern“). Die Erweiterung braucht diesen Zugriff, um den Textlayer über den angezeigten Beleg zu legen.
+Belegtext fordert drei Browser-Berechtigungen an, für die Chrome keinen Hinweis anzeigt: „offscreen“ (die lokale Texterkennung läuft in einem unsichtbaren Dokument der Erweiterung statt in der DATEV-Seite), „storage“ (Ihre KOST1/KOST2-Listen lokal speichern) und „scripting“ (die KOST-Auswahl in das Erfassungsformular der bisherigen Belegansicht einbinden, nachdem Sie dem zugestimmt haben). Der Zugriff auf Webseiten ist technisch auf die oben genannten Adressen beschränkt; darauf weist Chrome bei der Installation hin („Kann Ihre Daten auf duo-belege.apps.datev.de und duo-belegbildanzeige.apps.datev.de lesen und ändern“). Die Erweiterung braucht diesen Zugriff, um den Textlayer über den angezeigten Beleg zu legen. Den Zugriff auf `duo-belegebank.apps.datev.de` (Erfassungsformular der bisherigen Belegansicht) erteilen Sie nur, wenn Sie dort die KOST-Auswahl nutzen wollen, über „Zugriff erlauben“ in den Optionen; entziehen lässt er sich dort ebenso.
 
 ## Kontakt
 
@@ -35,6 +36,6 @@ Projekt: https://rasch.finance/belegtext/ · Quellcode: https://github.com/basti
 
 # Privacy Policy – Belegtext (English)
 
-Belegtext does not collect, store or transmit any data. It runs only on `duo-belege.apps.datev.de` and `duo-belegbildanzeige.apps.datev.de`, reads the text of the document currently displayed (from the PDF text layer or via on-device OCR) entirely within the browser, and overlays it as a selectable layer. In the document details it moves the cursor into the search field of dropdown lists (e.g. business partner) and adds arrow keys, Enter and Escape there; it reads, stores and sends no values. No network requests are made; the OCR engine and language model are bundled and run in an offscreen document of the extension on the user's computer. No analytics or telemetry. The only browser permission is "offscreen" (for the local OCR worker); site access is limited to these two hosts, which Chrome shows as a notice at installation. Once after installation it opens a short guide at `https://rasch.finance/belegtext/start/`, and the browser opens a feedback page at `https://rasch.finance/belegtext/feedback/` when the extension is removed. The toolbar popup opens the same feedback page in a new tab when the user picks a category; the popup itself sends nothing. Only the version number and the chosen category are passed in the address. The privacy policy of rasch.finance applies to these pages.
+Belegtext does not collect or transmit any data; the only thing it stores is the KOST1/KOST2 lists the user enters on its options page, locally in the browser (`chrome.storage.local`, not synced). It runs only on `duo-belege.apps.datev.de` and `duo-belegbildanzeige.apps.datev.de`, reads the text of the document currently displayed (from the PDF text layer or via on-device OCR) entirely within the browser, and overlays it as a selectable layer. In the document details it moves the cursor into the search field of dropdown lists (e.g. business partner) and adds arrow keys, Enter and Escape there; it reads, stores and sends no values. If the user has entered a KOST1/KOST2 list, it shows a picker at those form fields and writes the chosen ID into the field; values outside the list are outlined in red and saving is blocked until they are replaced. No network requests are made; the OCR engine and language model are bundled and run in an offscreen document of the extension on the user's computer. No analytics or telemetry. Permissions: "offscreen" (local OCR worker), "storage" (the KOST lists) and "scripting" (to add the KOST picker to the entry form of the older viewer, `duo-belegebank.apps.datev.de`, an optional host permission granted only by the user on the options page). Required site access is limited to the two hosts above, which Chrome shows as a notice at installation. Once after installation it opens a short guide at `https://rasch.finance/belegtext/start/`, and the browser opens a feedback page at `https://rasch.finance/belegtext/feedback/` when the extension is removed. The toolbar popup opens the same feedback page in a new tab when the user picks a category; the popup itself sends nothing. Only the version number and the chosen category are passed in the address. The privacy policy of rasch.finance applies to these pages.
 
 Contact: rasch.finance (legal notice: https://rasch.finance/impressum.html) · belegtext@rasch.finance
