@@ -161,6 +161,16 @@ async function einfuegen(seite, feld, text) {
   }, [feld, text]);
 }
 
+/* Nur den Schalter „Weitere Freitexteingaben erlauben“ umlegen (wirkt ohne Speichern). */
+async function freitextSetzen(erlaubt) {
+  const seite = await context.newPage();
+  await seite.goto(optionenUrl);
+  await seite.waitForSelector('.liste tbody tr');
+  await seite.setChecked('#freitext', erlaubt);
+  await seite.waitForFunction((e) => document.getElementById('freitext-status').textContent.startsWith(e ? 'Aktiv: Freitext' : 'Aktiv: nur'), erlaubt);
+  await seite.close();
+}
+
 async function optionenSetzen(kost1, kost2, freitext) {
   const seite = await context.newPage();
   await seite.goto(optionenUrl);
@@ -203,7 +213,7 @@ const SCHRITTE = [
   }],
   ['Listen speichern', async () => {
     const status = await optionenSetzen(KOST1, KOST2, false);
-    pruefen(status.startsWith('Gespeichert'), `Status „${status}“`);
+    pruefen(status.startsWith('Listen gespeichert'), `Status „${status}“`);
   }],
   ['Fokus öffnet Liste', async (page) => {
     await page.click('#k1');
@@ -291,7 +301,7 @@ const SCHRITTE = [
   }],
   ['Freitext erlaubt', async (page) => {
     const status = await optionenSetzen(KOST1, KOST2, true);
-    pruefen(status.startsWith('Gespeichert'), `Status „${status}“`);
+    pruefen(status.startsWith('Listen gespeichert'), `Status „${status}“`);
     await page.bringToFront();
     await page.click('#k1');
     await page.keyboard.press('Control+A');
@@ -303,6 +313,27 @@ const SCHRITTE = [
     pruefen(await wert(page, 'k1') === '555' && await modell(page, 'k1') === '555', `Feld/Modell ${await wert(page, 'k1')}/${await modell(page, 'k1')}`);
     pruefen(kopf.includes('Vorschläge') && vorschlaege === 0, `Liste folgt dem Feld nicht: „${kopf}“`);
     pruefen(!await fremd(page, 'k1'), '555 markiert trotz Freitext');
+  }],
+  ['Optionen in zwei Fenstern bleiben gleich', async () => {
+    const zweites = await context.newPage();
+    await zweites.goto(optionenUrl);
+    await zweites.waitForSelector('.liste tbody tr');
+    await freitextSetzen(false);
+    const haken = await zweites.isChecked('#freitext');
+    const ids = await zweites.$$eval('.liste[data-feld="kost1"] .id', (els) => els.map((e) => e.value).filter(Boolean));
+    await zweites.close();
+    pruefen(!haken && ids.join() === '100,200,4711', `Zweites Fenster: Haken ${haken}, KOST1 ${ids.join()}`);
+  }],
+  ['Freitext wieder aus, ohne Neuladen', async (page) => {
+    await freitextSetzen(true);
+    await freitextSetzen(false);
+    await page.bringToFront();
+    await page.click('#k1');
+    await page.keyboard.type('77');
+    const k1 = `${await wert(page, 'k1')}/${await modell(page, 'k1')}`;
+    const kopf = await page.textContent('.belegtext-kost-kopf');
+    await page.keyboard.press('Escape');
+    pruefen(k1 === '555/555' && kopf.includes('suchen: 77'), `Feld/Modell KOST1 ${k1}, Kopf „${kopf}“`);
   }],
 ];
 

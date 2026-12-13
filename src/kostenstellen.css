@@ -32,6 +32,14 @@
   white-space: normal;
 }
 
+.belegtext-kost-neuladen {
+  padding: 6px 10px;
+  background: #fff4e5;
+  color: #7a4500;
+  border-bottom: 1px solid #f0d2a8;
+  font-size: 12px;
+}
+
 .belegtext-kost-option {
   display: flex;
   gap: 10px;

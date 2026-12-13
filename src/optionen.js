@@ -28,6 +28,7 @@ const TRENNER = /^([^;,\t]*)(?:[;,\t](.*))?$/;
 const formular = document.getElementById('formular');
 const status = document.getElementById('status');
 const freitext = document.getElementById('freitext');
+const freitextStatus = document.getElementById('freitext-status');
 const zugriff = document.getElementById('zugriff');
 const zugriffStatus = document.getElementById('zugriff-status');
 const vorlage = document.getElementById('zeile');
@@ -47,6 +48,15 @@ function meldung(text, art) {
   status.textContent = text;
   status.className = art;
 }
+
+/** Listen oder Länge geändert, aber noch nicht gespeichert. */
+let ungespeichert = false;
+function geaendert() {
+  ungespeichert = true;
+  meldung('Änderungen an den Listen noch nicht gespeichert.', 'hinweis');
+}
+
+const GILT = 'Gilt sofort in allen geöffneten DUo-Tabs, ohne Neuladen.';
 
 function zeileEinfuegen(feld, eintrag, vor = null) {
   const tr = vorlage.content.firstElementChild.cloneNode(true);
@@ -126,24 +136,26 @@ formular.addEventListener('paste', (event) => {
   } else {
     // Mehrere Zeilen (z. B. zwei Spalten aus Excel): je Zeile ein Eintrag, ab der aktuellen Zeile.
     let tr = zelle.closest('tr');
-    const geaendert = [];
+    const bereinigt = [];
     for (const zeile of text.split(/\r?\n/)) {
       if (!zeile.trim()) continue;
       const [, roh, name = ''] = TRENNER.exec(zeile);
       const id = roh.trim().replace(UNZULAESSIG, '').slice(0, idLaenge());
-      if (id !== roh.trim()) geaendert.push(roh.trim());
+      if (id !== roh.trim()) bereinigt.push(roh.trim());
       if (!tr || !leer(tr)) tr = zeileEinfuegen(feld, { id: '', name: '' }, tr ? tr.nextElementSibling : null);
       tr.querySelector('.id').value = id;
       tr.querySelector('.name').value = name.trim();
       tr = tr.nextElementSibling;
     }
-    if (geaendert.length) meldung(`Eingefügt. Unzulässige Zeichen entfernt bei: ${geaendert.join(', ')}. Bitte prüfen.`, 'fehler');
-    else meldung('Eingefügt. Zum Übernehmen speichern.', '');
+    if (bereinigt.length) meldung(`Eingefügt. Unzulässige Zeichen entfernt bei: ${bereinigt.join(', ')}. Bitte prüfen, dann speichern.`, 'fehler');
+    else geaendert();
   }
   aktualisieren(feld);
 });
 
 formular.addEventListener('input', (event) => {
+  if (event.target === freitext) return;
+  geaendert();
   if (event.target === laengeFeld) {
     FELDER.forEach(aktualisieren);
     return;
@@ -159,6 +171,7 @@ formular.addEventListener('click', async (event) => {
   const feld = liste.dataset.feld;
   if (knopf.classList.contains('weg')) {
     knopf.closest('tr').remove();
+    geaendert();
   } else if (knopf.classList.contains('neu')) {
     leereZeileAmEnde(feld);
     zeilen(feld).find(leer).querySelector('.id').focus();
@@ -171,12 +184,33 @@ formular.addEventListener('click', async (event) => {
 
 /* ---------- Laden und Speichern ---------- */
 
-async function laden() {
-  const wert = (await chrome.storage.local.get(SPEICHER))[SPEICHER];
+function freitextAnzeigen(erlaubt) {
+  freitext.checked = erlaubt;
+  freitextStatus.textContent = erlaubt
+    ? `Aktiv: Freitext erlaubt. In KOST1/KOST2 lässt sich jeder Wert tippen, die Liste schlägt nur vor. ${GILT}`
+    : `Aktiv: nur Werte aus der Liste. Tippen sucht in der Liste; steht ein anderer Wert im Feld, lässt sich der Beleg nicht speichern. ${GILT}`;
+}
+
+function listenAnzeigen(wert) {
   laengeFeld.value = wert?.laenge ?? LAENGE_STANDARD;
   for (const feld of FELDER) anzeigen(feld, wert?.[feld] ?? []);
-  freitext.checked = wert?.freitext ?? false;
+  ungespeichert = false;
 }
+
+async function gespeichert() {
+  return (await chrome.storage.local.get(SPEICHER))[SPEICHER] ?? {};
+}
+
+async function laden() {
+  const wert = await gespeichert();
+  listenAnzeigen(wert);
+  freitextAnzeigen(wert.freitext ?? false);
+}
+
+// Der Schalter gilt sofort, ohne „Speichern“; gespeichert wird nur er, ungespeicherte Listen bleiben unberührt.
+freitext.addEventListener('change', async () => {
+  await chrome.storage.local.set({ [SPEICHER]: { ...await gespeichert(), freitext: freitext.checked } });
+});
 
 formular.addEventListener('submit', async (event) => {
   event.preventDefault();
@@ -186,11 +220,24 @@ formular.addEventListener('submit', async (event) => {
     return;
   }
   laengeFeld.value = idLaenge();
-  const wert = { freitext: freitext.checked, laenge: idLaenge() };
+  const wert = { ...await gespeichert(), laenge: idLaenge() };
   for (const feld of FELDER) wert[feld] = eintraegeVon(feld);
+  ungespeichert = false;
   await chrome.storage.local.set({ [SPEICHER]: wert });
-  for (const feld of FELDER) anzeigen(feld, wert[feld]);
-  meldung('Gespeichert. Gilt sofort in geöffneten DUo-Tabs.', 'ok');
+  meldung(`Listen gespeichert. ${GILT}`, 'ok');
+});
+
+// Änderungen aus einem anderen Fenster der Optionen (oder diesem) übernehmen, damit nie ein
+// veralteter Stand angezeigt oder zurückgeschrieben wird.
+chrome.storage.onChanged.addListener((aenderungen, bereich) => {
+  if (bereich !== 'local' || !aenderungen[SPEICHER]) return;
+  const neu = aenderungen[SPEICHER].newValue ?? {};
+  freitextAnzeigen(neu.freitext ?? false);
+  const alt = aenderungen[SPEICHER].oldValue ?? {};
+  const listenGeaendert = ['laenge', ...FELDER].some((k) => JSON.stringify(neu[k]) !== JSON.stringify(alt[k]));
+  if (!listenGeaendert) return;
+  if (!ungespeichert) listenAnzeigen(neu);
+  else meldung('Die Listen wurden in einem anderen Fenster geändert. Ihre Änderungen hier sind nicht gespeichert; Seite neu laden übernimmt den anderen Stand.', 'fehler');
 });
 
 /* ---------- Zugriff auf die bisherige Ansicht ---------- */

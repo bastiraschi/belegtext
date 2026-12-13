@@ -48,6 +48,13 @@
   /** Zustand der offenen Liste */
   let offen = null; // { input, feld, filter, treffer, aktiv }
   let schreibt = false;
+  /*
+   * Nach einem Update oder Neuladen der Erweiterung läuft dieses Script in schon offenen Tabs
+   * weiter, erfährt aber keine geänderten Einstellungen mehr (chrome.storage ist dann getrennt).
+   * Es arbeitet mit dem letzten Stand weiter und sagt in der Liste, dass die Seite neu geladen
+   * werden muss.
+   */
+  let getrennt = false;
 
   /* ---------- Felder finden ---------- */
 
@@ -222,6 +229,12 @@
         : istFremd(input) ? `${titel}: „${input.value.trim()}“ steht nicht in Ihrer Liste, bitte wählen`
           : `${titel}: tippen zum Suchen, nur Werte aus Ihrer Liste`;
     kopf.classList.toggle('belegtext-kost-warnung', !filter && istFremd(input));
+    if (getrennt) {
+      const neuLaden = document.createElement('div');
+      neuLaden.className = 'belegtext-kost-neuladen';
+      neuLaden.textContent = 'Belegtext wurde aktualisiert. Bitte diese Seite neu laden, damit geänderte Einstellungen gelten.';
+      liste.append(neuLaden);
+    }
     liste.append(kopf);
 
     offen.treffer.forEach((e, index) => {
@@ -516,6 +529,10 @@
   // DATEV setzt Feldwerte auch ohne DOM-Änderung (Vorbelegung, Belegwechsel); die rote Markierung
   // wird deshalb regelmäßig nachgezogen. Kostet nur einen Blick auf zwei Felder.
   setInterval(() => {
+    if (!getrennt && !chrome.runtime?.id) {
+      getrennt = true;
+      if (offen) aktualisieren();
+    }
     for (const input of erkannt) {
       if (input.isConnected) markieren(input);
       else erkannt.delete(input);

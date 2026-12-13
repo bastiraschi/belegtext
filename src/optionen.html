@@ -62,15 +62,16 @@
         zu einem Eintrag. „Liste kopieren“ legt die Liste in die Zwischenablage, etwa für einen anderen Rechner oder Excel.
       </p>
 
-      <label class="schalter">
-        <input type="checkbox" id="freitext">
-        <span>Weitere Freitexteingaben erlauben <small>(die Liste schlägt dann nur vor, man kann auch andere Werte tippen)</small></span>
-      </label>
-
       <p class="aktionen">
-        <button type="submit">Speichern</button>
+        <button type="submit">Listen speichern</button>
         <span id="status" role="status"></span>
       </p>
+
+      <label class="schalter">
+        <input type="checkbox" id="freitext">
+        <span>Weitere Freitexteingaben erlauben <small>(wirkt sofort, ohne Speichern)</small></span>
+      </label>
+      <p id="freitext-status" class="hinweis" role="status"></p>
     </form>
 
     <section class="ansicht">
