@@ -28,7 +28,7 @@ SO FUNKTIONIERT ES
 • Ziehen markiert beliebige Stellen, auch über mehrere Zeilen, und kopiert beim Loslassen
 • Strg+C funktioniert zusätzlich wie gewohnt
 • Auswahllisten wie „Geschäftspartner“: Cursor steht sofort im Suchfeld, Pfeiltasten und Enter wählen den Treffer
-• KOST1 und KOST2 nur aus Ihrer Liste: ID und Name in den Optionen hinterlegen, im Erfassungsformular per Auswahl eintragen – keine Tippfehler, keine abweichenden Kostenstellen mehr. Freitext auf Wunsch zusätzlich erlaubt
+• KOST1 und KOST2 nur aus Ihrer Liste: ID und Name in den Optionen hinterlegen, im Erfassungsformular per Auswahl eintragen – keine Tippfehler, keine abweichenden Kostenstellen mehr; Belege mit fremden Werten lassen sich nicht speichern. Freitext auf Wunsch zusätzlich erlaubt
 • IBAN, USt-IdNr. und Fahrgestellnummer (FIN) werden beim Kopieren geprüft – mit Warnung, wenn etwas nicht stimmt
 • Digitale PDFs: Die im PDF vorhandene Textebene wird über den Beleg gelegt
 • Scans und Belegbilder: Der Text wird lokal per Texterkennung (Tesseract) erkannt
@@ -51,7 +51,7 @@ HINWEISE
 - **Einziger Zweck (Single purpose):**
   Belegtext erleichtert das Erfassen von Belegen in der Belegansicht von DATEV Unternehmen online: Es legt eine unsichtbare, markier- und kopierbare Textebene über das angezeigte Belegbild macht die Auswahllisten der Belegdetails (z. B. „Geschäftspartner“) direkt per Tastatur durchsuchbar und beschränkt die Felder KOST1/KOST2 auf vom Nutzer hinterlegte Werte.
 - **Begründung Hostzugriff (`duo-belege.apps.datev.de`, `duo-belegbildanzeige.apps.datev.de`):**
-  Die Erweiterung muss in der Belegansicht laufen, um dort die Textebene über den angezeigten Beleg zu legen. DATEV zeigt Belege je nach Oberfläche in einem eigenen Frame (`duo-belegbildanzeige`) oder direkt in der Belege-App (`duo-belege`). Die Erweiterung läuft auf keiner anderen Seite und wird dort nur am Belegbild und an Auswahllisten mit Suchfeld in den Belegdetails aktiv (Cursor ins Suchfeld, Pfeiltasten, Enter, Escape; es werden keine Werte gelesen oder gesetzt) sowie an den Feldern KOST1/KOST2, wenn der Nutzer dafür in den Optionen eine Liste hinterlegt hat (Auswahl am Feld, gewählte ID wird eingetragen).
+  Die Erweiterung muss in der Belegansicht laufen, um dort die Textebene über den angezeigten Beleg zu legen. DATEV zeigt Belege je nach Oberfläche in einem eigenen Frame (`duo-belegbildanzeige`) oder direkt in der Belege-App (`duo-belege`). Die Erweiterung läuft auf keiner anderen Seite und wird dort nur am Belegbild und an Auswahllisten mit Suchfeld in den Belegdetails aktiv (Cursor ins Suchfeld, Pfeiltasten, Enter, Escape; es werden keine Werte gelesen oder gesetzt) sowie an den Feldern KOST1/KOST2, wenn der Nutzer dafür in den Optionen eine Liste hinterlegt hat (Auswahl am Feld, gewählte ID wird eingetragen; steht dort ein Wert außerhalb der Liste, wird ein Klick auf „Speichern“/„Bereitstellen“ abgefangen und die Auswahl geöffnet).
 - **Begründung `offscreen`:**
   Die Texterkennung (Tesseract, im Paket enthalten) braucht einen Web Worker. In der DATEV-Seite selbst ist das nicht möglich: Die Content-Security-Policy der Belegansicht sperrt Worker der Erweiterung, und ein eingebetteter Frame der Erweiterung würde den Tab für andere Erweiterungen sperren. Das Offscreen-Dokument (`src/ocr.html`, Grund `WORKERS`) startet den Worker deshalb außerhalb der Seite. Es bekommt nur das Bild der gerade angezeigten Belegseite, erkennt den Text lokal und gibt ihn an die Seite zurück; nichts wird gespeichert oder übertragen.
 - **Begründung `storage`:**

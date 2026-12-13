@@ -26,6 +26,12 @@
   text-overflow: ellipsis;
 }
 
+.belegtext-kost-kopf.belegtext-kost-warnung {
+  background: #fdecea;
+  color: #8e1c1c;
+  white-space: normal;
+}
+
 .belegtext-kost-option {
   display: flex;
   gap: 10px;

@@ -35,6 +35,9 @@
   /* Sichtbare Formularfelder; versteckte Hilfsfelder von Widget-Bibliotheken zählen nicht. */
   const FELD = 'input:not([type="hidden"]), select, textarea';
   const MARKE_FREMD = 'belegtext-kost-fremd';
+  /* Knöpfe, die den Beleg speichern oder weitergeben („Speichern und weiter“, „Bereitstellen“). */
+  const SPEICHERN = /speichern|bereitstellen/i;
+  const KNOPF = 'button, [role="button"], input[type="submit"], input[type="button"], a';
 
   /** { kost1: [{ id, name }], kost2: [...], freitext: boolean } */
   let einstellungen = { kost1: [], kost2: [], freitext: false };
@@ -121,10 +124,16 @@
     return einstellungen[feld].find((e) => e.id === id) ?? null;
   }
 
-  function markieren(input) {
+  /** Steht im Feld ein Wert, der nicht in der Liste ist, obwohl nur Listenwerte erlaubt sind? */
+  function istFremd(input) {
     const feld = feldVonInput(input);
-    const fremd = Boolean(feld && !einstellungen.freitext && input.value.trim() && !eintrag(feld, input.value.trim()));
-    input.classList.toggle(MARKE_FREMD, fremd);
+    return Boolean(feld && !einstellungen.freitext && input.value.trim() && !eintrag(feld, input.value.trim()));
+  }
+
+  function markieren(input) {
+    // Chromes eigene Eingabehistorie würde früher getippte Werte neben der Liste anbieten.
+    if (feldVonInput(input)) input.autocomplete = 'off';
+    input.classList.toggle(MARKE_FREMD, istFremd(input));
   }
 
   const setzeWert = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
@@ -191,7 +200,10 @@
     const titel = feld === 'kost1' ? 'KOST1' : 'KOST2';
     kopf.textContent = einstellungen.freitext
       ? `${titel}: Vorschläge aus Ihrer Liste`
-      : filter ? `${titel} suchen: ${filter}` : `${titel}: tippen zum Suchen, nur Werte aus Ihrer Liste`;
+      : filter ? `${titel} suchen: ${filter}`
+        : istFremd(input) ? `${titel}: „${input.value.trim()}“ steht nicht in Ihrer Liste, bitte wählen`
+          : `${titel}: tippen zum Suchen, nur Werte aus Ihrer Liste`;
+    kopf.classList.toggle('belegtext-kost-warnung', !filter && istFremd(input));
     liste.append(kopf);
 
     offen.treffer.forEach((e, index) => {
@@ -276,6 +288,16 @@
     });
   }, true);
 
+  const gemeldet = new WeakSet();
+  document.addEventListener('mouseover', (event) => {
+    const knopf = event.target instanceof Element ? event.target.closest(KNOPF) : null;
+    if (!knopf || gemeldet.has(knopf) || !SPEICHERN.test(knopfText(knopf))) return;
+    gemeldet.add(knopf);
+    console.info('Belegtext KOST: Speichern-Knopf erkannt', {
+      host: location.hostname, tag: knopf.tagName.toLowerCase(), text: knopfText(knopf), klasse: String(knopf.className).slice(0, 80),
+    });
+  }, true);
+
   document.addEventListener('focusin', (event) => {
     const feld = feldVonInput(event.target);
     if (feld && offen?.input !== event.target) oeffnen(event.target, feld);
@@ -338,6 +360,34 @@
     event.preventDefault();
     event.stopPropagation();
   }, true);
+
+  /* ---------- Speichern sperren ---------- */
+
+  function knopfText(knopf) {
+    return [knopf.getAttribute('aria-label'), knopf.getAttribute('title'), knopf.textContent, knopf.value]
+      .filter(Boolean).join(' ').replace(/\s+/g, ' ').slice(0, 80);
+  }
+
+  // Ohne Freitext lässt sich der Beleg nicht speichern, solange KOST1/KOST2 einen Wert außerhalb
+  // der Liste hat (etwa von DATEV vorbelegt oder vor Belegtext eingetragen). Läuft in der
+  // Capture-Phase am window, also vor DATEVs eigenen Handlern am Knopf.
+  function speichernPruefen(event) {
+    if (einstellungen.freitext || !(event.target instanceof Element)) return;
+    const bereich = event.type === 'submit' ? event.target : event.target.closest(KNOPF);
+    if (!bereich || (event.type === 'click' && !SPEICHERN.test(knopfText(bereich)))) return;
+    const fremd = [...document.querySelectorAll(KANDIDAT)]
+      .filter((input) => istFremd(input) && (event.type === 'click' || bereich.contains(input)));
+    if (!fremd.length) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    fremd.forEach(markieren);
+    const [erstes] = fremd;
+    erstes.scrollIntoView({ block: 'center' });
+    erstes.focus();
+    if (offen?.input !== erstes) oeffnen(erstes, feldVonInput(erstes));
+  }
+  window.addEventListener('click', speichernPruefen, true);
+  window.addEventListener('submit', speichernPruefen, true);
 
   window.addEventListener('scroll', positionieren, true);
   window.addEventListener('resize', positionieren);

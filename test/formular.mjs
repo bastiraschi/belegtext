@@ -7,12 +7,14 @@
  *   - bisher (duo-belegebank): Formular nach AngularJS-Art; KOST1 wie im echten Formular in
  *     verschachtelten div mit eingerücktem Beschriftungstext „KOST1:“ (Container-Text roh über
  *     40 Zeichen), KOST2 mit label ohne for im selben Container
- * Zusätzlich ein Feld ohne Beschriftung, das nur an seiner id („field_KOST_2“ wie im echten
+ * Ein Knopf „Speichern und weiter“ zählt nur mit; geprüft wird, dass er bei einem Wert außerhalb
+ * der Liste nicht auslöst. Zusätzlich ein Feld ohne Beschriftung, das nur an seiner id („field_KOST_2“ wie im echten
  * Formular der bisherigen Ansicht) zu erkennen ist.
  * Beide Nachbauten führen ein Modell, das wie DATEVs Formular nur über input-Ereignisse erfährt,
  * was im Feld steht. Geprüft wird, dass Tippen nur die Liste filtert, die Auswahl per Enter, Pfeil
  * und Maus Feld und Modell setzt, Backspace leert, Einfügen nichts ins Feld bringt, fremde Werte
- * rot markiert werden, andere Felder unberührt bleiben und der Freitext-Schalter wirkt.
+ * rot markiert werden, Speichern mit fremdem Wert gesperrt ist, andere Felder unberührt bleiben und
+ * der Freitext-Schalter wirkt.
  *
  * Die bisherige Ansicht braucht in der Erweiterung den optionalen Zugriff auf duo-belegebank, den
  * der Nutzer in den Optionen per Chrome-Abfrage erteilt. Die lässt sich headless nicht bestätigen;
@@ -35,12 +37,17 @@ const CSP_NEU = "default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-uns
 
 const MODELL = `<script>
   window.modell = {};
+  window.gespeichert = 0;
   document.addEventListener('input', (e) => { window.modell[e.target.id] = e.target.value; });
 </script>`;
+
+// Wie DATEVs Knopf: eigener Handler am Element, zählt nur mit, nichts wird gespeichert.
+const SPEICHERN = '<button id="speichern" type="button" onclick="window.gespeichert++">Speichern und weiter</button>';
 
 const FORMULAR_NEU = `<!doctype html><html><head><meta charset="utf-8"></head><body style="padding:20px">
 ${MODELL}
 <div id="panel"></div>
+${SPEICHERN}
 <script>
   // Angular rendert das Seitenpanel erst nach dem Laden.
   setTimeout(() => {
@@ -68,6 +75,7 @@ ${MODELL}
         </div>
 <div class="form-group"><label>Kostenstelle 2:</label><div><input id="k2" ng-model="beleg.kost2" type="text" value="ZZ"></div></div>
 <div class="form-group"><label>Buchungstext</label><div><input id="text" ng-model="beleg.text" type="text"></div></div>
+${SPEICHERN}
 </body></html>`;
 
 const ANSICHTEN = [
@@ -185,12 +193,25 @@ const SCHRITTE = [
     pruefen(await fremd(page, 'k2'), 'ZZ nicht markiert');
     pruefen(!await fremd(page, 'k1'), '4711 markiert');
   }],
+  ['Speichern gesperrt bei fremdem Wert', async (page) => {
+    await page.click('#speichern');
+    const gespeichert = await page.evaluate(() => window.gespeichert);
+    const fokus = await page.evaluate(() => document.activeElement?.id);
+    const kopf = await page.textContent('.belegtext-kost-kopf');
+    await page.keyboard.press('Escape');
+    pruefen(gespeichert === 0, 'Speichern ausgelöst');
+    pruefen(fokus === 'k2' && kopf.includes('„ZZ“ steht nicht in Ihrer Liste'), `Fokus ${fokus}, Kopf „${kopf}“`);
+  }],
   ['Pfeil und Enter', async (page) => {
     await page.click('#k2');
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Enter');
     pruefen(await wert(page, 'k2') === 'A1' && await modell(page, 'k2') === 'A1', `Feld/Modell ${await wert(page, 'k2')}/${await modell(page, 'k2')}`);
     pruefen(!await fremd(page, 'k2'), 'A1 markiert');
+  }],
+  ['Speichern mit Listenwerten', async (page) => {
+    await page.click('#speichern');
+    pruefen(await page.evaluate(() => window.gespeichert) === 1, 'Speichern nicht ausgelöst');
   }],
   ['Kein Treffer ändert nichts', async (page) => {
     await page.click('#k1');
