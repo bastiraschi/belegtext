@@ -29,7 +29,9 @@
   const FELD_MUSTER = /^(?:kost|kostenstelle|cost[-_ ]?cent(?:er|re))[-_ .]?([12])$/i;
   /* Beschriftungstexte sind kurz; längere Container-Texte sind keine Beschriftung. */
   const TEXT_MAX = 40;
-  const KANDIDAT = 'input:not([type]), input[type="text"], input[type="search"]';
+  const KANDIDAT = 'input:not([type]), input[type="text"], input[type="search"], input[type="tel"], input[type="number"]';
+  /* Sichtbare Formularfelder; versteckte Hilfsfelder von Widget-Bibliotheken zählen nicht. */
+  const FELD = 'input:not([type="hidden"]), select, textarea';
   const MARKE_FREMD = 'belegtext-kost-fremd';
 
   /** { kost1: [{ id, name }], kost2: [...], freitext: boolean } */
@@ -58,7 +60,7 @@
     // umgebenden Container, solange sie nur dieses eine Feld enthalten.
     let container = input.parentElement;
     for (let ebene = 0; container && ebene < 5; ebene++, container = container.parentElement) {
-      if (container.querySelectorAll('input, select, textarea').length > 1) break;
+      if (container.querySelectorAll(FELD).length > 1) break;
       texte.push(container.textContent);
     }
     return texte;
@@ -241,6 +243,28 @@
   }
 
   /* ---------- Ereignisse am Feld ---------- */
+
+  // Diagnose für den Live-Test (vor dem Merge entfernen): zeigt in der Konsole, welche Beschriftungen
+  // Belegtext am fokussierten Feld findet. Keine Feldinhalte.
+  console.info(`Belegtext KOST: aktiv auf ${location.hostname}, Listen KOST1/KOST2: ${einstellungen.kost1.length}/${einstellungen.kost2.length} (vor dem Laden)`);
+  document.addEventListener('focusin', (event) => {
+    const el = event.target;
+    if (!(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement)) return;
+    const texte = beschriftungen(el).filter(Boolean).map((t) => t.replace(/\s+/g, ' ').trim().slice(0, 60));
+    console.info('Belegtext KOST: Fokus', {
+      host: location.hostname,
+      tag: el.tagName.toLowerCase(),
+      type: el.getAttribute('type'),
+      name: el.getAttribute('name'),
+      id: el.id,
+      klasse: el.className,
+      erkannt: felder.get(el) ?? feldVon(el),
+      listen: `${einstellungen.kost1.length}/${einstellungen.kost2.length}`,
+      beschriftungen: texte,
+      eltern: [el.parentElement, el.parentElement?.parentElement, el.parentElement?.parentElement?.parentElement]
+        .map((p) => p && `${p.tagName.toLowerCase()}.${p.className}`.slice(0, 60)),
+    });
+  }, true);
 
   document.addEventListener('focusin', (event) => {
     const feld = feldVonInput(event.target);
