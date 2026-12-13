@@ -21,20 +21,41 @@
 
     <form id="formular">
       <div class="listen">
-        <label class="liste">
-          <span class="titel">KOST1 <small id="anzahl-kost1"></small></span>
-          <textarea id="kost1" rows="12" spellcheck="false" placeholder="100;Verwaltung&#10;200;Vertrieb"></textarea>
-        </label>
-        <label class="liste">
-          <span class="titel">KOST2 <small id="anzahl-kost2"></small></span>
-          <textarea id="kost2" rows="12" spellcheck="false" placeholder="A100;Projekt Alpha"></textarea>
-        </label>
+        <section class="liste" data-feld="kost1">
+          <h2>KOST1 <small class="anzahl"></small></h2>
+          <table>
+            <thead><tr><th class="spalte-id">ID</th><th>Name</th><th class="spalte-weg"><span class="unsichtbar">Entfernen</span></th></tr></thead>
+            <tbody></tbody>
+          </table>
+          <p class="listen-aktionen">
+            <button type="button" class="neu">+ Zeile</button>
+            <button type="button" class="kopieren">Liste kopieren</button>
+          </p>
+        </section>
+        <section class="liste" data-feld="kost2">
+          <h2>KOST2 <small class="anzahl"></small></h2>
+          <table>
+            <thead><tr><th class="spalte-id">ID</th><th>Name</th><th class="spalte-weg"><span class="unsichtbar">Entfernen</span></th></tr></thead>
+            <tbody></tbody>
+          </table>
+          <p class="listen-aktionen">
+            <button type="button" class="neu">+ Zeile</button>
+            <button type="button" class="kopieren">Liste kopieren</button>
+          </p>
+        </section>
       </div>
+      <template id="zeile">
+        <tr>
+          <td><input class="id" aria-label="ID" spellcheck="false" maxlength="36"></td>
+          <td><input class="name" aria-label="Name"></td>
+          <td><button type="button" class="weg" aria-label="Zeile entfernen" title="Zeile entfernen">&times;</button></td>
+        </tr>
+      </template>
       <p class="hinweis">
-        Eine Zeile pro Wert: ID, dann Semikolon oder Tabulator, dann Name. Aus Excel lassen sich zwei Spalten direkt
-        einfügen. Zum Übertragen auf einen anderen Rechner den Text kopieren und dort einfügen.
-        Erlaubt sind in der ID wie in DATEV nur Ziffern, Buchstaben ohne Umlaute und Leerzeichen, höchstens 36 Zeichen.
-        Ist im KOST-System Ihrer Kanzlei eine kürzere Länge eingestellt (oft 8), halten Sie sich an diese.
+        Pro Zeile eine ID und ihr Name. Erlaubt sind in der ID wie in DATEV nur Ziffern, Buchstaben ohne Umlaute und
+        Leerzeichen, höchstens 36 Zeichen; ist im KOST-System Ihrer Kanzlei eine kürzere Länge eingestellt (oft 8), halten
+        Sie sich an diese. Zwei Spalten aus Excel (ID und Name) lassen sich in eine ID-Zelle einfügen, jede Zeile wird
+        zu einem Eintrag. „Liste kopieren“ legt die Liste in die Zwischenablage, etwa für einen anderen Rechner oder Excel.
       </p>
 
       <label class="schalter">

@@ -1,89 +1,182 @@
 /*
  * Belegtext – Optionen: KOST1/KOST2-Listen für das Erfassungsformular (src/kostenstellen.js).
  *
- * Speichert die Listen lokal in chrome.storage.local (Berechtigung „storage“) und erteilt bzw.
- * entzieht auf Klick den optionalen Zugriff auf das Formular der bisherigen Belegansicht
- * (duo-belegebank.apps.datev.de); src/background.js registriert das Script dann.
+ * Je Feld eine Tabelle mit den Spalten ID und Name. In der ID-Spalte lassen sich nur Zeichen
+ * eingeben, die DATEV in Kostenstellen zulässt; zwei Spalten aus Excel lassen sich in eine Zelle
+ * einfügen und ergeben je Zeile einen Eintrag. Gespeichert wird lokal in chrome.storage.local
+ * (Berechtigung „storage“). Außerdem erteilt bzw. entzieht die Seite auf Klick den optionalen
+ * Zugriff auf das Formular der bisherigen Belegansicht (duo-belegebank.apps.datev.de);
+ * src/background.js registriert das Script dann.
  */
 'use strict';
 
 const SPEICHER = 'kostenstellen';
 const BELEGEBANK = { origins: ['https://duo-belegebank.apps.datev.de/*'] };
-
-const formular = document.getElementById('formular');
-const status = document.getElementById('status');
-const freitext = document.getElementById('freitext');
-const zugriff = document.getElementById('zugriff');
-const zugriffStatus = document.getElementById('zugriff-status');
 const FELDER = ['kost1', 'kost2'];
 /*
  * Zulässig laut DATEV-Hilfe Dok.-Nr. 9264547 (Kostenstelle/-träger anlegen): Ziffern, Buchstaben a–z
  * und A–Z ohne Umlaute, Leerzeichen. Höchstens 36 Zeichen (Buchungsstapel, Dok.-Nr. 1003221); die
  * im KOST-System eingestellte Länge kann kürzer sein, die kennt Belegtext nicht.
  */
-const ID_ZEICHEN = /^[0-9A-Za-z ]+$/;
+const UNZULAESSIG = /[^0-9A-Za-z ]/g;
 const ID_LAENGE = 36;
+/** Trenner zwischen ID und Name beim Einfügen mehrerer Zeilen (Excel: Tabulator). */
+const TRENNER = /^([^;,\t]*)(?:[;,\t](.*))?$/;
 
-/**
- * Zeilen „ID;Name“ oder „ID<Tab>Name“ → Einträge. Fehler: ID fehlt, unzulässige Zeichen, zu lang,
- * doppelt (auch nur in Groß-/Kleinschreibung verschieden, DATEV sortiert sie gleich).
- */
-function lesen(text, titel) {
-  const eintraege = [];
+const formular = document.getElementById('formular');
+const status = document.getElementById('status');
+const freitext = document.getElementById('freitext');
+const zugriff = document.getElementById('zugriff');
+const zugriffStatus = document.getElementById('zugriff-status');
+const vorlage = document.getElementById('zeile');
+
+const bereich = (feld) => document.querySelector(`.liste[data-feld="${feld}"]`);
+const zeilen = (feld) => [...bereich(feld).querySelectorAll('tbody tr')];
+const leer = (tr) => !tr.querySelector('.id').value && !tr.querySelector('.name').value;
+
+function meldung(text, art) {
+  status.textContent = text;
+  status.className = art;
+}
+
+function zeileEinfuegen(feld, eintrag, vor = null) {
+  const tr = vorlage.content.firstElementChild.cloneNode(true);
+  tr.querySelector('.id').value = eintrag.id;
+  tr.querySelector('.name').value = eintrag.name;
+  bereich(feld).querySelector('tbody').insertBefore(tr, vor);
+  return tr;
+}
+
+/** Am Ende steht immer genau eine leere Zeile zum Weiterschreiben. */
+function leereZeileAmEnde(feld) {
+  const alle = zeilen(feld);
+  if (!alle.length || !leer(alle.at(-1))) zeileEinfuegen(feld, { id: '', name: '' });
+}
+
+function eintraegeVon(feld) {
+  return zeilen(feld)
+    .map((tr) => ({ id: tr.querySelector('.id').value.trim(), name: tr.querySelector('.name').value.trim() }))
+    .filter((e) => e.id || e.name);
+}
+
+function anzeigen(feld, eintraege) {
+  bereich(feld).querySelector('tbody').replaceChildren();
+  for (const e of eintraege) zeileEinfuegen(feld, e);
+  aktualisieren(feld);
+}
+
+/** Leere Zeile ergänzen, ID-Zellen prüfen und markieren, Anzahl zeigen; liefert die Fehlertexte. */
+function aktualisieren(feld) {
+  leereZeileAmEnde(feld);
   const fehler = [];
-  text.split(/\r?\n/).forEach((zeile, index) => {
-    if (!zeile.trim()) return;
-    const [id, ...rest] = zeile.split(/[;\t]/);
-    const eintrag = { id: id.trim(), name: rest.join(' ').trim() };
-    const zeilenNr = `${titel}, Zeile ${index + 1}`;
-    if (!eintrag.id) fehler.push(`${zeilenNr}: ID fehlt`);
-    else if (!ID_ZEICHEN.test(eintrag.id)) fehler.push(`${zeilenNr}: ID „${eintrag.id}“ enthält unzulässige Zeichen (erlaubt: Ziffern, Buchstaben ohne Umlaute, Leerzeichen)`);
-    else if (eintrag.id.length > ID_LAENGE) fehler.push(`${zeilenNr}: ID „${eintrag.id}“ länger als ${ID_LAENGE} Zeichen`);
-    else if (eintraege.some((e) => e.id.toLowerCase() === eintrag.id.toLowerCase())) fehler.push(`${zeilenNr}: ID „${eintrag.id}“ doppelt`);
-    else eintraege.push(eintrag);
+  const gesehen = new Set();
+  zeilen(feld).forEach((tr, index) => {
+    const zelle = tr.querySelector('.id');
+    const id = zelle.value.trim();
+    let text = '';
+    if (!id && tr.querySelector('.name').value.trim()) text = 'ID fehlt';
+    else if (/[^0-9A-Za-z ]/.test(id)) text = `ID „${id}“ enthält unzulässige Zeichen`;
+    else if (id.length > ID_LAENGE) text = `ID „${id}“ länger als ${ID_LAENGE} Zeichen`;
+    else if (id && gesehen.has(id.toLowerCase())) text = `ID „${id}“ doppelt (Groß-/Kleinschreibung unterscheidet DATEV nicht)`;
+    if (id) gesehen.add(id.toLowerCase());
+    zelle.classList.toggle('fehlerhaft', Boolean(text));
+    zelle.title = text;
+    if (text) fehler.push(`${feld.toUpperCase()}, Zeile ${index + 1}: ${text}`);
   });
-  return { eintraege, fehler };
+  const n = eintraegeVon(feld).filter((e) => e.id).length;
+  bereich(feld).querySelector('.anzahl').textContent = n ? `${n} Werte` : 'keine Liste, Feld bleibt frei';
+  return fehler;
 }
 
-function schreiben(eintraege) {
-  return eintraege.map((e) => (e.name ? `${e.id};${e.name}` : e.id)).join('\n');
-}
+/* ---------- Eingabe in die ID-Spalte: nur zulässige Zeichen ---------- */
 
-function anzahl(feld, n) {
-  document.getElementById(`anzahl-${feld}`).textContent = n ? `${n} Werte` : 'keine Liste, Feld bleibt frei';
-}
+formular.addEventListener('beforeinput', (event) => {
+  if (!event.target.classList?.contains('id') || !event.data) return;
+  if (event.data.replace(UNZULAESSIG, '') !== event.data) {
+    event.preventDefault();
+    meldung('In der ID sind nur Ziffern, Buchstaben ohne Umlaute und Leerzeichen erlaubt.', 'fehler');
+  }
+});
+
+formular.addEventListener('paste', (event) => {
+  const zelle = event.target;
+  const liste = zelle instanceof HTMLInputElement ? zelle.closest('.liste') : null;
+  if (!liste) return;
+  const feld = liste.dataset.feld;
+  const text = event.clipboardData.getData('text/plain');
+  const mehrere = /[\r\n\t]/.test(text.trim());
+  if (!mehrere && !zelle.classList.contains('id')) return;
+  event.preventDefault();
+  if (!mehrere) {
+    const sauber = text.replace(UNZULAESSIG, '');
+    zelle.setRangeText(sauber, zelle.selectionStart, zelle.selectionEnd, 'end');
+    zelle.value = zelle.value.slice(0, ID_LAENGE);
+    if (sauber !== text) meldung('Unzulässige Zeichen beim Einfügen entfernt. Bitte prüfen.', 'fehler');
+  } else {
+    // Mehrere Zeilen (z. B. zwei Spalten aus Excel): je Zeile ein Eintrag, ab der aktuellen Zeile.
+    let tr = zelle.closest('tr');
+    const geaendert = [];
+    for (const zeile of text.split(/\r?\n/)) {
+      if (!zeile.trim()) continue;
+      const [, roh, name = ''] = TRENNER.exec(zeile);
+      const id = roh.trim().replace(UNZULAESSIG, '').slice(0, ID_LAENGE);
+      if (id !== roh.trim()) geaendert.push(roh.trim());
+      if (!tr || !leer(tr)) tr = zeileEinfuegen(feld, { id: '', name: '' }, tr ? tr.nextElementSibling : null);
+      tr.querySelector('.id').value = id;
+      tr.querySelector('.name').value = name.trim();
+      tr = tr.nextElementSibling;
+    }
+    if (geaendert.length) meldung(`Eingefügt. Unzulässige Zeichen entfernt bei: ${geaendert.join(', ')}. Bitte prüfen.`, 'fehler');
+    else meldung('Eingefügt. Zum Übernehmen speichern.', '');
+  }
+  aktualisieren(feld);
+});
+
+formular.addEventListener('input', (event) => {
+  const liste = event.target.closest?.('.liste');
+  if (liste) aktualisieren(liste.dataset.feld);
+});
+
+formular.addEventListener('click', async (event) => {
+  const knopf = event.target.closest?.('button');
+  const liste = knopf?.closest('.liste');
+  if (!liste) return;
+  const feld = liste.dataset.feld;
+  if (knopf.classList.contains('weg')) {
+    knopf.closest('tr').remove();
+  } else if (knopf.classList.contains('neu')) {
+    leereZeileAmEnde(feld);
+    zeilen(feld).find(leer).querySelector('.id').focus();
+  } else if (knopf.classList.contains('kopieren')) {
+    await navigator.clipboard.writeText(eintraegeVon(feld).map((e) => `${e.id}\t${e.name}`).join('\n'));
+    meldung(`${feld.toUpperCase()} in die Zwischenablage kopiert (ID und Name, getrennt durch Tabulator).`, 'ok');
+  }
+  aktualisieren(feld);
+});
+
+/* ---------- Laden und Speichern ---------- */
 
 async function laden() {
   const wert = (await chrome.storage.local.get(SPEICHER))[SPEICHER];
-  for (const feld of FELDER) {
-    document.getElementById(feld).value = schreiben(wert?.[feld] ?? []);
-    anzahl(feld, wert?.[feld]?.length ?? 0);
-  }
+  for (const feld of FELDER) anzeigen(feld, wert?.[feld] ?? []);
   freitext.checked = wert?.freitext ?? false;
 }
 
 formular.addEventListener('submit', async (event) => {
   event.preventDefault();
-  const wert = { freitext: freitext.checked };
-  const fehler = [];
-  for (const feld of FELDER) {
-    const gelesen = lesen(document.getElementById(feld).value, feld.toUpperCase());
-    wert[feld] = gelesen.eintraege;
-    fehler.push(...gelesen.fehler);
-  }
+  const fehler = FELDER.flatMap(aktualisieren);
   if (fehler.length) {
-    status.textContent = `Nicht gespeichert: ${fehler.join('; ')}`;
-    status.className = 'fehler';
+    meldung(`Nicht gespeichert: ${fehler.join('; ')}`, 'fehler');
     return;
   }
+  const wert = { freitext: freitext.checked };
+  for (const feld of FELDER) wert[feld] = eintraegeVon(feld);
   await chrome.storage.local.set({ [SPEICHER]: wert });
-  for (const feld of FELDER) {
-    document.getElementById(feld).value = schreiben(wert[feld]);
-    anzahl(feld, wert[feld].length);
-  }
-  status.textContent = 'Gespeichert. Gilt sofort in geöffneten DUo-Tabs.';
-  status.className = 'ok';
+  for (const feld of FELDER) anzeigen(feld, wert[feld]);
+  meldung('Gespeichert. Gilt sofort in geöffneten DUo-Tabs.', 'ok');
 });
+
+/* ---------- Zugriff auf die bisherige Ansicht ---------- */
 
 async function zugriffAnzeigen() {
   const erlaubt = await chrome.permissions.contains(BELEGEBANK);

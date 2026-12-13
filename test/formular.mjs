@@ -4,7 +4,8 @@
  *
  *   - neu (duo-belege): Formular im Seitenpanel nach Angular-Material-Art (mat-form-field, label for),
  *     CSP wie in DUo, Felder erscheinen erst nach dem Laden
- *   - bisher (duo-belegebank): Formular nach AngularJS-Art (Beschriftung ohne for im selben Container)
+ *   - bisher (duo-belegebank): Formular nach AngularJS-Art (Beschriftung als Text in der Nachbarzelle
+ *     bzw. als label ohne for im selben Container)
  * Beide Nachbauten führen ein Modell, das wie DATEVs Formular nur über input-Ereignisse erfährt,
  * was im Feld steht. Geprüft wird, dass Tippen nur die Liste filtert, die Auswahl per Enter, Pfeil
  * und Maus Feld und Modell setzt, Backspace leert, Einfügen nichts ins Feld bringt, fremde Werte
@@ -49,7 +50,7 @@ ${MODELL}
 
 const FORMULAR_BISHER = `<!doctype html><html><head><meta charset="utf-8"></head><body style="padding:20px">
 ${MODELL}
-<div class="form-group"><label>KOST 1</label><div><input id="k1" ng-model="beleg.kost1" type="text"></div></div>
+<table><tr><td>Sachkonto:</td><td><input id="konto" type="text"></td></tr><tr><td><span>KOST1:</span></td><td><input id="k1" ng-model="beleg.kost1" type="text"></td></tr></table>
 <div class="form-group"><label>Kostenstelle 2:</label><div><input id="k2" ng-model="beleg.kost2" type="text" value="ZZ"></div></div>
 <div class="form-group"><label>Buchungstext</label><div><input id="text" ng-model="beleg.text" type="text"></div></div>
 </body></html>`;
@@ -59,7 +60,7 @@ const ANSICHTEN = [
   { name: 'bisher (duo-belegebank)', origin: 'https://duo-belegebank.apps.datev.de', html: FORMULAR_BISHER, csp: null },
 ];
 
-const KOST1 = '100;Verwaltung\n200\tVertrieb\n4711;Werkstatt';
+const KOST1 = '100;Verwaltung\n200\tVertrieb\n4711,Werkstatt';
 const KOST2 = 'A1;Projekt Alpha\nB 2;Projekt Beta mit Leerzeichen';
 
 // Kopie der Erweiterung mit bereits erteiltem Zugriff auf duo-belegebank.
@@ -84,11 +85,23 @@ function pruefen(bedingung, text) {
   if (!bedingung) throw new Error(text);
 }
 
+/* Listen per Einfügen in die erste ID-Zelle setzen (wie zwei Spalten aus Excel). */
+async function einfuegen(seite, feld, text) {
+  await seite.evaluate(([f, t]) => {
+    const tbody = document.querySelector(`.liste[data-feld="${f}"] tbody`);
+    for (const weg of tbody.querySelectorAll('.weg')) weg.click();
+    const dt = new DataTransfer();
+    dt.setData('text/plain', t);
+    tbody.querySelector('.id').dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+  }, [feld, text]);
+}
+
 async function optionenSetzen(kost1, kost2, freitext) {
   const seite = await context.newPage();
   await seite.goto(optionenUrl);
-  await seite.fill('#kost1', kost1);
-  await seite.fill('#kost2', kost2);
+  await seite.waitForSelector('.liste tbody tr');
+  await einfuegen(seite, 'kost1', kost1);
+  await einfuegen(seite, 'kost2', kost2);
   await seite.setChecked('#freitext', freitext);
   await seite.click('button[type="submit"]');
   const status = await seite.textContent('#status');
@@ -104,14 +117,24 @@ const fremd = (page, id) => page.$eval(`#${id}`, (el) => el.classList.contains('
 
 const SCHRITTE = [
   ['Doppelte ID wird abgelehnt', async () => {
-    const status = await optionenSetzen('100;A\n100;B', '', false);
-    pruefen(status.startsWith('Nicht gespeichert') && status.includes('„100“ doppelt'), `Status „${status}“`);
+    const status = await optionenSetzen('100\tA\n100\tB', 'a1\tklein\nA1\tgroß', false);
+    pruefen(status.startsWith('Nicht gespeichert') && status.includes('„100“ doppelt') && status.includes('KOST2, Zeile 2: ID „A1“ doppelt'), `Status „${status}“`);
   }],
-  ['Unzulässige ID wird abgelehnt', async () => {
-    const status = await optionenSetzen('10-0;Bindestrich\nMÜ1;Umlaut\n' + '1'.repeat(37), 'a1;klein\nA1;groß', false);
-    for (const teil of ['„10-0“ enthält unzulässige', '„MÜ1“ enthält unzulässige', 'länger als 36', 'KOST2, Zeile 2: ID „A1“ doppelt']) {
-      pruefen(status.includes(teil), `Status ohne „${teil}“: „${status}“`);
-    }
+  ['ID-Spalte blockt unzulässige Zeichen', async () => {
+    const seite = await context.newPage();
+    await seite.goto(optionenUrl);
+    const zelle = seite.locator('.liste[data-feld="kost1"] .id').first();
+    await zelle.click();
+    await seite.keyboard.press('Control+A');
+    await seite.keyboard.type('1-0.Ü/7 a');
+    const getippt = await zelle.inputValue();
+    // Eingefügt: unzulässige Zeichen fallen weg, Name bleibt mit Komma erhalten.
+    await einfuegen(seite, 'kost2', 'K-1,Name, mit Komma\n' + '9'.repeat(40) + ';Lang');
+    const ids = await seite.$$eval('.liste[data-feld="kost2"] .id', (els) => els.map((e) => e.value));
+    const namen = await seite.$$eval('.liste[data-feld="kost2"] .name', (els) => els.map((e) => e.value));
+    await seite.close();
+    pruefen(getippt === '107 a', `Getippt „${getippt}“`);
+    pruefen(ids[0] === 'K1' && namen[0] === 'Name, mit Komma' && ids[1] === '9'.repeat(36), `Eingefügt ${JSON.stringify(ids)} ${JSON.stringify(namen)}`);
   }],
   ['Listen speichern', async () => {
     const status = await optionenSetzen(KOST1, KOST2, false);

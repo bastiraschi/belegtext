@@ -27,6 +27,8 @@
 
   const SPEICHER = 'kostenstellen';
   const FELD_MUSTER = /^(?:kost|kostenstelle|cost[-_ ]?cent(?:er|re))[-_ .]?([12])$/i;
+  /* Beschriftungstexte sind kurz; längere Container-Texte sind keine Beschriftung. */
+  const TEXT_MAX = 40;
   const KANDIDAT = 'input:not([type]), input[type="text"], input[type="search"]';
   const MARKE_FREMD = 'belegtext-kost-fremd';
 
@@ -52,22 +54,20 @@
       if (id) texte.push(document.getElementById(id)?.textContent);
     }
     for (const label of input.labels ?? []) texte.push(label.textContent);
-    // Beschriftung ohne for-Verknüpfung: nächster Container, der nur dieses eine Feld enthält.
+    // Beschriftung ohne Verknüpfung (Text in einer Nachbarzelle, einem span oder label): Text der
+    // umgebenden Container, solange sie nur dieses eine Feld enthalten.
     let container = input.parentElement;
-    for (let ebene = 0; container && ebene < 4; ebene++, container = container.parentElement) {
+    for (let ebene = 0; container && ebene < 5; ebene++, container = container.parentElement) {
       if (container.querySelectorAll('input, select, textarea').length > 1) break;
-      const label = container.querySelector('label, mat-label');
-      if (label) {
-        texte.push(label.textContent);
-        break;
-      }
+      texte.push(container.textContent);
     }
     return texte;
   }
 
   function feldVon(input) {
     for (const text of beschriftungen(input)) {
-      const kurz = (text ?? '').replace(/[\s*:]+$/, '').trim();
+      if (!text || text.length > TEXT_MAX) continue;
+      const kurz = text.replace(/[\s*:]+$/, '').trim();
       const treffer = FELD_MUSTER.exec(kurz);
       if (treffer) return `kost${treffer[1]}`;
     }
