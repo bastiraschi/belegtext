@@ -51,12 +51,12 @@ Datenschutzerklärung: [PRIVACY.md](PRIVACY.md)
 
 ### Drittkomponenten prüfen
 
-Die Dateien in `vendor/` sind unverändert aus den offiziellen npm-Paketen übernommen:
+Die Dateien in `vendor/` stammen aus den offiziellen npm-Paketen. Engine und Sprachmodell sind unverändert. `vendor/tesseract.min.js` und `vendor/worker.min.js` erzeugt `scripts/vendor-tesseract.mjs` aus tesseract.js 7.0.0 mit genau einer Änderung: Die drei Standardadressen auf cdn.jsdelivr.net (Worker, Engine, Sprachmodell) werden durch eine leere Zeichenkette ersetzt. Belegtext übergibt alle Pfade selbst (`src/ocr.js`), lädt also nie etwas aus dem Netz; ohne die Adressen ist das auch im Code sichtbar.
 
 | Datei | Paket | SHA-256 |
 |---|---|---|
-| `vendor/tesseract.min.js` | tesseract.js 7.0.0 (`dist/`) | `000c27d9cd0def655f77b36c72a389c0ab13793aa31cb4d7aab56d09c0afbc7e` |
-| `vendor/worker.min.js` | tesseract.js 7.0.0 (`dist/`) | `576b7df7e3393e137e51849357c9adb53fe7ac1bb69bfa06cf3d61520f182c6d` |
+| `vendor/tesseract.min.js` | tesseract.js 7.0.0 (`dist/`), per `scripts/vendor-tesseract.mjs` | `692222ac5fcba05b4246b38d33414def292b8a98d81d0f5c057a173db052e973` |
+| `vendor/worker.min.js` | tesseract.js 7.0.0 (`dist/`), per `scripts/vendor-tesseract.mjs` | `a092a5bb06132c3f1b9c15f3651c53440d1ee6920265c2280b6fff0796a72679` |
 | `vendor/core/tesseract-core-lstm.wasm.js` | tesseract.js-core 7.0.0 | `eef5f8b2f8e20e150680b20adaec4a60babafee3adbe8a94583c81fee46e8680` |
 | `vendor/core/tesseract-core-simd-lstm.wasm.js` | tesseract.js-core 7.0.0 | `c58b46a4c796c0b8afccf77591d5b875b6896b45d402bbce8caa6f5362447b38` |
 | `vendor/core/tesseract-core-relaxedsimd-lstm.wasm.js` | tesseract.js-core 7.0.0 | `861a536cf9ef8e63cb644d57bab39c388f37f7d6b6f60024b741c5f6b39a59b3` |
@@ -65,11 +65,10 @@ Die Dateien in `vendor/` sind unverändert aus den offiziellen npm-Paketen über
 Selbst nachprüfen:
 
 ```bash
-npm pack tesseract.js@7.0.0 tesseract.js-core@7.0.0 @tesseract.js-data/deu@1.0.0
+npm install && node scripts/vendor-tesseract.mjs && git diff --exit-code vendor/
+npm pack tesseract.js-core@7.0.0 @tesseract.js-data/deu@1.0.0
 for f in *.tgz; do mkdir -p "${f%.tgz}" && tar -xzf "$f" -C "${f%.tgz}"; done
-sha256sum tesseract.js-7.0.0/package/dist/tesseract.min.js \
-          tesseract.js-7.0.0/package/dist/worker.min.js \
-          tesseract.js-core-7.0.0/package/tesseract-core-*lstm.wasm.js \
+sha256sum tesseract.js-core-7.0.0/package/tesseract-core-*lstm.wasm.js \
           tesseract.js-data-deu-1.0.0/package/4.0.0_best_int/deu.traineddata.gz
 ```
 
