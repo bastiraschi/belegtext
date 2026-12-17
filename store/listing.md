@@ -22,6 +22,8 @@ Schluss mit Abtippen: Belegtext macht Text in der Belegansicht von DATEV Unterne
 
 Rechnungsnummern, IBANs, Beträge, Kundennummern, Lieferantennamen – per Doppelklick kopiert, per Ziehen markiert. Funktioniert bei digitalen PDF-Rechnungen und bei gescannten Belegen.
 
+Auch für Microsoft Edge: Diese Seite in Edge öffnen, oben auf „Erweiterungen aus anderen Stores zulassen“ und „Zulassen“ klicken, dann „Zu Chrome hinzufügen“.
+
 SO FUNKTIONIERT ES
 • Doppelklick auf einen Wert kopiert ihn sofort – auch Rechnungsnummern mit Bindestrich, Datumsangaben und Beträge
 • DATEVs grüne und orange Erkennungskästen bleiben bedienbar
