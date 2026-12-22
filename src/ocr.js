@@ -13,6 +13,9 @@
 
   /* Tesseract hält das Sprachmodell im Speicher; nach dieser Pause ohne Auftrag wird er beendet. */
   const LEERLAUF_MS = 5 * 60 * 1000;
+  /* Stürzt der Worker beim Erkennen ab, meldet Tesseract nichts, und alle folgenden Seiten würden
+     auf ihn warten. Zwei Versuche passen in OCR_TIMEOUT_MS (120 s) in src/belegtext.js. */
+  const VERSUCH_MS = 50 * 1000;
 
   let workerPromise;
   let leerlaufTimer;
@@ -30,6 +33,23 @@
     return workerPromise;
   }
 
+  /** Seite erkennen lassen; antwortet der Worker nicht rechtzeitig, gilt der Versuch als gescheitert. */
+  async function versuch(canvas) {
+    let timer;
+    const zeitlimit = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error(`Tesseract ohne Ergebnis nach ${VERSUCH_MS / 1000} s`)), VERSUCH_MS);
+    });
+    try {
+      return await Promise.race([worker().then((w) => w.recognize(canvas, {}, { blocks: true })), zeitlimit]);
+    } catch (err) {
+      beenden(); // ein gescheiterter Worker bleibt unbrauchbar; der nächste Versuch startet einen neuen
+      // Startet der Worker nicht, lehnt Tesseract ohne Fehlerobjekt ab.
+      throw err ?? new Error('Tesseract konnte nicht starten');
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   /** Ergebnis: Zeilen mit Wörtern, Koordinaten relativ zur Seite im Bereich 0..1. */
   async function recognize(bild) {
     // Kein <img>.decode(): Ein Offscreen-Dokument wird nie gezeichnet, decode() bleibt dort hängen.
@@ -42,7 +62,10 @@
     canvas.getContext('2d').drawImage(bitmap, 0, 0);
     bitmap.close();
 
-    const { data } = await (await worker()).recognize(canvas, {}, { blocks: true });
+    const { data } = await versuch(canvas).catch((err) => {
+      console.warn('[Belegtext] Texterkennung wird mit neuem Worker wiederholt', err);
+      return versuch(canvas);
+    });
     const w = canvas.width;
     const h = canvas.height;
     const lines = [];

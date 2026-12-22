@@ -28,7 +28,7 @@
   const OCR_MAX_SIDE = 4200;
   const IMAGE_CACHE_SIZE = 50;
   /* Erste Seite einer Sitzung inklusive Laden von Tesseract und Sprachmodell: einige Sekunden.
-     Bricht Tesseract ab oder fehlt die Brücke (Erweiterung neu geladen), kommt nie eine Antwort. */
+     Fehlt die Brücke, kommt nie eine Antwort. */
   const OCR_TIMEOUT_MS = 120000;
   const STATUS_ERROR_MS = 5000;
 
@@ -228,8 +228,13 @@
     try {
       lines = job.kind === 'pdf' ? await recognizePdfPage(job.page, job.rotation) : await recognizeImage(job.image);
     } catch (err) {
-      status.textContent = 'Texterkennung fehlgeschlagen';
-      setTimeout(() => status.remove(), STATUS_ERROR_MS);
+      if (err instanceof GetrenntError) {
+        // Bleibt stehen: Bis zum Neuladen der Seite wird hier nichts mehr erkannt.
+        status.textContent = err.message;
+      } else {
+        status.textContent = 'Texterkennung fehlgeschlagen';
+        setTimeout(() => status.remove(), STATUS_ERROR_MS);
+      }
       throw err;
     }
     status.remove();
@@ -318,6 +323,13 @@
   /* 3. Texterkennung für Seiten ohne Textebene                          */
   /* ------------------------------------------------------------------ */
 
+  /** Chrome hat die Erweiterung bei offenem Tab aktualisiert; diese Seite erreicht sie erst nach dem Neuladen wieder. */
+  class GetrenntError extends Error {
+    constructor() {
+      super('Belegtext wurde aktualisiert – bitte Seite neu laden (F5)');
+    }
+  }
+
   /*
    * Tesseract braucht einen Web Worker. Die CSP der neuen Belegansicht (duo-belege) erlaubt Worker
    * nur von *.datev.de, und ein Frame der Erweiterung in der Seite sperrt den Tab für andere
@@ -338,7 +350,8 @@
         const request = ocrRequests.get(data.id);
         if (!request) return; // nach Zeitüberschreitung verworfen
         ocrRequests.delete(data.id);
-        if (data.error) request.reject(new Error(`Texterkennung: ${data.error}`));
+        if (data.getrennt) request.reject(new GetrenntError());
+        else if (data.error) request.reject(new Error(`Texterkennung: ${data.error}`));
         else request.resolve(data.lines);
       };
       window.postMessage('belegtext-ocr', location.origin, [port2]);
