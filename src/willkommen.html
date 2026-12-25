@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Belegtext ist installiert</title>
+  <link rel="icon" href="../icons/icon-32.png">
+  <link rel="stylesheet" href="popup.css">
+  <link rel="stylesheet" href="willkommen.css">
+  <script src="willkommen.js" defer></script>
+</head>
+<body>
+  <header class="head">
+    <img src="../icons/icon-32.png" width="20" height="20" alt="">
+    <b>Belegtext ist installiert</b>
+  </header>
+
+  <main class="body frage">
+    <h1>Helfen Sie mit, Belegtext zu verbessern?</h1>
+    <p>Wenn in Belegtext etwas nicht funktioniert, kann es uns das automatisch melden. Es werden nie Belege, Beträge, Namen oder Mandantendaten übertragen.</p>
+    <p class="erklaerung">An rasch.finance geht dann nur, <b>welcher</b> Fehler auftrat und wo im Programm, in welcher Belegansicht und mit welcher Version von Belegtext und Browser.</p>
+    <details>
+      <summary>Beispiel für einen Bericht</summary>
+      <pre id="beispiel"></pre>
+      <p class="erklaerung">Für die Übertragung ist wie bei jeder Verbindung Ihre IP-Adresse nötig. Wir speichern sie nicht.</p>
+    </details>
+    <div class="antworten">
+      <button type="button" class="choice" data-zustimmung="ja">Ja, automatisch senden</button>
+      <button type="button" class="choice" data-zustimmung="nein">Nein, nichts senden</button>
+    </div>
+    <p class="privacy">Freiwillig und jederzeit im Popup am Belegtext-Symbol änderbar. <a href="https://rasch.finance/datenschutz.html#fehlerberichte" target="_blank" rel="noreferrer">Datenschutz</a></p>
+  </main>
+
+  <footer class="foot">
+    <a id="anleitung">Ohne Antwort weiter zur Anleitung</a>
+  </footer>
+</body>
+</html>
