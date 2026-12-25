@@ -27,7 +27,8 @@
   };
   const ALT_ZEICHEN = { '+': 'zoom-groesser', '-': 'zoom-kleiner' };
 
-  const VIEWER_FRAME = 'iframe[src*="//duo-belegbildanzeige.apps.datev.de/"]';
+  /** DUo schreibt die Adresse ohne Schrägstrich: „…datev.de?…“. */
+  const VIEWER_FRAME = 'iframe[src^="https://duo-belegbildanzeige.apps.datev.de"]';
 
   const viewer = globalThis.BelegtextViewer ?? null;
   let an = false;

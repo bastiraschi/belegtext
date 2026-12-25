@@ -22,7 +22,7 @@ const FORMULAR = 'https://duo-belegebank.apps.datev.de';
 
 // Aufbau wie im echten Formular: Die Pfeile reagieren nur auf den inneren span, am letzten Beleg blendet DUo sie aus.
 const FORMULAR_HTML = `<!doctype html><html><head><meta charset="utf-8"><style>.ng-hide{display:none}</style></head><body style="margin:0;display:flex">
-<iframe id="viewerIframe" src="${BISHER.origin}/?fall=mehrseitig" style="width:1000px;height:1300px;border:0"></iframe>
+<iframe id="viewerIframe" src="${BISHER.origin}?fall=mehrseitig" style="width:1000px;height:1300px;border:0"></iframe>
 <div>
   <switch-arrow id="selectPreviousBeleg" class="ng-hide"><span class="btn-arrow left">‹</span></switch-arrow>
   <switch-arrow id="selectNextBeleg"><span class="btn-arrow right">›</span></switch-arrow>
