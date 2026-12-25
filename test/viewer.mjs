@@ -31,13 +31,15 @@ const files = {
  * und zeichnet nur Seiten, die in den sichtbaren Bereich kommen; die übrigen haben einen Canvas-Puffer
  * von 0×0. Der Beleg „mehrseitig“ hat drei Seiten.
  */
-function viewerHtml(shadow, fall) {
+function viewerHtml(shadow, fall, wartenMs) {
   return `<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0}</style></head><body>
 <div id="viewer"></div>
 <script type="module">
   import * as lib from '/pdfjs/pdf.min.mjs';
-  lib.GlobalWorkerOptions.workerSrc = '/pdfjs/pdf.worker.min.mjs';
   window.pdfjsLib = lib;
+  // Wie in der neuen Ansicht: pdf.js ist mit der Belegliste geladen, der Worker kommt erst mit dem ersten Beleg.
+  await new Promise((r) => setTimeout(r, ${wartenMs}));
+  lib.GlobalWorkerOptions.workerSrc = '/pdfjs/pdf.worker.min.mjs';
 
   const FALL = ${JSON.stringify(fall)};
   const SEITENGROESSE = 'Seitengröße';
@@ -194,13 +196,13 @@ function viewerHtml(shadow, fall) {
 }
 const FALL_PDF = { digital: ['digital.pdf'], scan: ['scan.pdf'], bild: ['scan.pdf'], mehrseitig: ['digital.pdf', 'digital.pdf', 'scan.pdf'] };
 
-/** Beantwortet im Browserkontext alle Anfragen an die Adresse der Ansicht mit dem Nachbau (?fall=digital|scan|bild|mehrseitig). */
+/** Beantwortet im Browserkontext alle Anfragen an die Adresse der Ansicht mit dem Nachbau (?fall=digital|scan|bild|mehrseitig, &warten=<ms> bis zum ersten Beleg). */
 export async function viewerAusliefern(context, ansicht) {
   await context.route(`${ansicht.origin}/**`, (route) => {
     const url = new URL(route.request().url());
     const file = files[url.pathname];
     if (file) return route.fulfill({ body: readFileSync(file[0]), contentType: file[1] });
     const headers = ansicht.csp ? { 'content-security-policy': ansicht.csp } : {};
-    return route.fulfill({ body: viewerHtml(ansicht.shadow, url.searchParams.get('fall')), contentType: 'text/html', headers });
+    return route.fulfill({ body: viewerHtml(ansicht.shadow, url.searchParams.get('fall'), Number(url.searchParams.get('warten'))), contentType: 'text/html', headers });
   });
 }

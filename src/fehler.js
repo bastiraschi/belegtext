@@ -20,7 +20,6 @@ globalThis.BelegtextFehler = (() => {
 
   const CODES = {
     'pdfjs-hook': 'Hook in pdf.js konnte nicht installiert werden',
-    'pdfjs-worker': 'pdf.js-Worker der Belegbildanzeige wurde nicht konfiguriert',
     'viewer-unbekannt': 'Beleg außerhalb des bekannten Viewer-Aufbaus gezeichnet',
     'seite-ohne-text': 'Angezeigte Seite wurde nicht erkannt, kein Textlayer',
     textlayer: 'Textlayer fehlgeschlagen',
