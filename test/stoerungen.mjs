@@ -7,6 +7,7 @@
  *   - dauerhaft: Tesseract startet nie -> Hinweis „Texterkennung fehlgeschlagen“
  *   - update:    Erweiterung wird bei offenem Tab neu geladen, wie bei einem Update aus dem Store
  *                -> Hinweis, die Seite neu zu laden
+ *   - spaet:     der erste Beleg wird erst 35 s nach der Seite geöffnet -> Text muss trotzdem kommen
  *
  * Aufruf: npm run stoerungen (einmalig vorher: npx playwright install chromium)
  */
@@ -19,7 +20,8 @@ import { ANSICHTEN, viewerAusliefern } from './viewer.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const TEXT = 'RE-2026-04711';
-const TIMEOUT_MS = 40000;
+const TIMEOUT_MS = 60000;
+const SPAET_MS = 35000;
 const HINWEIS_FEHLER = 'Texterkennung fehlgeschlagen';
 const HINWEIS_NEU_LADEN = 'Belegtext wurde aktualisiert – bitte Seite neu laden (F5)';
 
@@ -35,6 +37,7 @@ const EINGRIFF = {
     };`,
   dauerhaft: 'Tesseract.createWorker = () => Promise.reject();',
   update: '',
+  spaet: '',
 };
 
 function ersetzen(datei, alt, neu) {
@@ -108,6 +111,11 @@ async function pruefen(stoerung) {
           erwarte(await ergebnis(page), HINWEIS_NEU_LADEN);
         });
       }
+    } else if (stoerung === 'spaet') {
+      await Promise.all(seiten.map(({ ansicht, page }) => melden(ansicht, async () => {
+        await page.goto(`${ansicht.origin}/test?fall=scan&warten=${SPAET_MS}`);
+        erwarte(await ergebnis(page), 'Text');
+      })));
     } else {
       for (const { ansicht, page } of seiten) {
         await melden(ansicht, async () => {

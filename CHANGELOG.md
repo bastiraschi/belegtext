@@ -4,8 +4,9 @@
 
 - „Texterkennung fehlgeschlagen“ bleibt nicht mehr dauerhaft bestehen: Startete Tesseract einmal nicht oder blieb es beim Erkennen hängen, scheiterten bisher auch alle folgenden Scans und Seitenbilder. Belegtext beendet den gescheiterten Worker jetzt und wiederholt die Seite einmal mit einem neuen
 - Aktualisiert Chrome die Erweiterung, während ein DUo-Tab offen ist, kann dieser Tab bis zum Neuladen keinen Text mehr erkennen. Statt „Texterkennung fehlgeschlagen“ steht dort jetzt „Belegtext wurde aktualisiert – bitte Seite neu laden (F5)“
+- Neue Belegansicht: Wer nach dem Laden der Belegliste länger als 30 Sekunden wartete, bis er den ersten Beleg öffnete, bekam bis zum Neuladen auf keinem PDF-Beleg Text. Belegtext wartet jetzt ohne Zeitlimit auf den ersten Beleg
 - Gilt für beide Belegansichten; keine neue Berechtigung
-- Neuer Test `npm run stoerungen`: Tesseract startet nicht, hängt, scheitert dauerhaft, Erweiterung wird bei offenem Tab neu geladen – je in beiden Ansichten
+- Neuer Test `npm run stoerungen`: Tesseract startet nicht, hängt, scheitert dauerhaft, Erweiterung wird bei offenem Tab neu geladen, erster Beleg erst nach 35 Sekunden – je in beiden Ansichten
 
 ## 1.4.1 – 2026-12-15
 

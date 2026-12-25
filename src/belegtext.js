@@ -20,7 +20,6 @@
   const HOST_SELECTOR = '.canvas-with-overlays';
   const LAYER_CLASS = 'belegtext-layer';
   const STATUS_CLASS = 'belegtext-status';
-  const LIB_TIMEOUT_MS = 30000;
   const OCR_DPI = 300;
   /* Seitenbilder liefert DATEV mit ~96 dpi. Ohne Hochskalieren liest Tesseract dort
      nachweislich falsche IBAN-Ziffern. */
@@ -67,17 +66,16 @@
     });
   }
 
+  /*
+   * Die neue Belegansicht lädt pdf.js schon mit der Belegliste, setzt den Worker aber erst, wenn der
+   * erste Beleg geöffnet wird – das kann beliebig lange dauern, deshalb ohne Zeitlimit warten.
+   */
   function onPdfjs(lib) {
     pdfjs = lib;
-    const started = Date.now();
     (function waitForWorker() {
       const { workerSrc, workerPort } = lib.GlobalWorkerOptions;
       if (workerSrc || workerPort) {
         installRenderHook(lib).catch((err) => warn('Hook konnte nicht installiert werden', err));
-        return;
-      }
-      if (Date.now() - started > LIB_TIMEOUT_MS) {
-        warn('pdf.js-Worker der Belegbildanzeige wurde nicht konfiguriert');
         return;
       }
       setTimeout(waitForWorker, 25);
