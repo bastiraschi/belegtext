@@ -16,7 +16,7 @@
 
 ## 1.5.0 – 2026-12-25
 
-- Fehler automatisch melden, nur nach Zustimmung: Tritt ein Fehler auf, öffnet sich einmal das Popup am Symbol mit der Frage, ob Belegtext Fehler künftig melden darf. Vor einem „Ja“ wird nichts gesendet, „Nein“ löscht den aufgezeichneten Fehler; ändern lässt sich die Antwort jederzeit im Popup
+- Fehler automatisch melden, nur nach Zustimmung: Nach der Installation fragt Belegtext, ob es Fehler künftig melden darf, und führt danach zur Anleitung. Wer nicht geantwortet hat oder Belegtext schon vorher nutzte, wird beim ersten Fehler einmal im Popup am Symbol gefragt. Vor einem „Ja“ wird nichts gesendet, „Nein“ löscht aufgezeichnete Fehler; ändern lässt sich die Antwort jederzeit im Popup
 - Ein Bericht an rasch.finance besteht nur aus Fehlercode, Stelle im Programmcode von Belegtext, Belegansicht (neu oder bisher) und den Versionen von Belegtext und Browser. Fehlertexte, Adressen und Inhalte aus Belegen sind nie enthalten; derselbe Fehler geht höchstens einmal am Tag hinaus
 - Belegtext erkennt auch stille Ausfälle: angezeigte Seiten ohne Textebene und Belege in einem unbekannten Aufbau, etwa nach einer Änderung durch DATEV
 - Gilt für beide Belegansichten; keine neue Berechtigung

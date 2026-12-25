@@ -1,20 +1,23 @@
 /*
  * Belegtext – Fehlerberichte, Teil des Service Workers (src/background.js).
  *
- * Gesendet wird nur, wenn der Nutzer im Popup zugestimmt hat, und nur an rasch.finance. Ein Bericht
+ * Gesendet wird nur, wenn der Nutzer zugestimmt hat, und nur an rasch.finance. Ein Bericht
  * enthält Fehlercode und Stelle im Programmcode (src/fehler.js), Belegansicht, Version von Belegtext
  * und Browser – keine Kennung des Nutzers, keine Fehlertexte, nichts aus DATEV. Derselbe Fehler
  * geht höchstens einmal am Tag hinaus.
  *
- * Beim ersten Fehler öffnet sich einmalig das Popup mit der Frage; bis zur Antwort bleibt am Symbol
- * ein „!“ und der Fehler liegt lokal (chrome.storage.local, Schlüssel „fehlerberichte“). Bei „Nein“
- * wird er gelöscht und nichts mehr aufgezeichnet.
+ * Gefragt wird einmal nach der Installation (src/willkommen.html). Wer dort nicht geantwortet hat,
+ * bei dem öffnet sich beim ersten Fehler einmalig das Popup mit der Frage; bis zur Antwort bleibt am
+ * Symbol ein „!“ und der Fehler liegt lokal (chrome.storage.local, Schlüssel „fehlerberichte“). Bei
+ * „Nein“ wird er gelöscht und nichts mehr aufgezeichnet.
  */
 'use strict';
 
 const BERICHTE_URL = 'https://rasch.finance/api/fehlerbericht';
 const BERICHTE_SPEICHER = 'fehlerberichte';
 const BERICHTE_OFFEN_MAX = 20;
+// Nur diese Seiten der Erweiterung dürfen die Antwort setzen.
+const FRAGESEITEN = ['src/popup.html', 'src/willkommen.html'].map((pfad) => chrome.runtime.getURL(pfad));
 const ANSICHT_JE_ADRESSE = {
   'duo-belege.apps.datev.de': 'neu',
   'duo-belegbildanzeige.apps.datev.de': 'bisher',
@@ -103,7 +106,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (fehler && BelegtextFehler.gueltig(fehler)) fehlerAufnehmen(fehler, ANSICHT_JE_ADRESSE[new URL(sender.origin).host] ?? '');
     return false;
   }
-  if (message.ziel === 'fehler-zustimmung' && sender.url === chrome.runtime.getURL('src/popup.html')) {
+  if (message.ziel === 'fehler-zustimmung' && FRAGESEITEN.includes(sender.url)) {
     mitStand(async (stand) => {
       stand.zustimmung = message.zustimmung;
       if (stand.zustimmung) await offeneSenden(stand);

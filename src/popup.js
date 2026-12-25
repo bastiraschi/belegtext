@@ -5,8 +5,9 @@
  * die Optionen. Übergeben werden dabei nur Versionsnummer und gewählte
  * Kategorie.
  *
- * Außerdem fragt es nach dem ersten Fehler, ob Belegtext Fehler automatisch melden darf, und lässt
- * die Antwort jederzeit ändern. Aufnehmen und Senden übernimmt der Service Worker (src/berichte.js).
+ * Außerdem fragt es nach dem ersten Fehler, ob Belegtext Fehler automatisch melden darf, wenn die
+ * Frage nach der Installation (src/willkommen.html) unbeantwortet blieb, und lässt die Antwort
+ * jederzeit ändern. Aufnehmen und Senden übernimmt der Service Worker (src/berichte.js).
  */
 'use strict';
 

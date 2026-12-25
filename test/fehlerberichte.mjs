@@ -9,7 +9,9 @@
  *   - Beleg außerhalb des bekannten Viewer-Aufbaus -> „viewer-unbekannt“, auch wenn ihn kein Hook sieht
  *   - KOST-Feld ohne Dojo-Widget im bisherigen Erfassungsformular -> „kost-widget“
  *   - nicht abgefangener Fehler in den Scripts der isolierten Welt -> „unerwartet“
- * Und einmal im Popup: Es öffnet sich beim ersten Fehler von selbst. Vor der Antwort geht nichts hinaus, „Nein“ löscht, „Ja“ sendet die offenen
+ * Nach der Installation öffnet sich src/willkommen.html: „Ja“ und „Nein“ werden gespeichert und führen zur
+ * Anleitung, ohne Antwort bleibt die Frage offen und nichts wird gespeichert.
+ * Und einmal im Popup: Es öffnet sich beim ersten Fehler von selbst, wenn die Frage offen ist. Vor der Antwort geht nichts hinaus, „Nein“ löscht, „Ja“ sendet die offenen
  * Berichte, derselbe Fehler geht am selben Tag nicht noch einmal hinaus.
  *
  * Aufruf: npm run fehlerberichte (einmalig vorher: npx playwright install chromium)
@@ -154,10 +156,36 @@ async function erfassungsformular() {
   console.log('ok: Fehler im Erfassungsformular beider Ansichten erkannt, ohne Fehlertext');
 }
 
+/** Seite nach der Installation: öffnet sich von selbst, jede Antwort führt zur Anleitung. */
+async function nachInstallation() {
+  const seite = new URL('willkommen.html', sw.url()).href;
+  const anleitung = `https://rasch.finance/belegtext/start/?v=${VERSION}`;
+  await context.route('https://rasch.finance/**', (route) => route.fulfill({ contentType: 'text/html', body: 'Anleitung' }));
+  const page = await bis('Seite nach der Installation', () => context.pages().find((p) => p.url() === seite));
+  if (process.env.BILD_WILLKOMMEN) await page.screenshot({ path: process.env.BILD_WILLKOMMEN });
+  assert.equal(await stand(), undefined);
+
+  await page.click('#anleitung');
+  await page.waitForURL(anleitung);
+  assert.equal(await stand(), undefined); // Frage bleibt offen, das Popup fragt beim ersten Fehler
+
+  for (const [antwort, zustimmung] of [['nein', false], ['ja', true]]) {
+    await page.goto(seite);
+    await page.click(`[data-zustimmung="${antwort}"]`);
+    await page.waitForURL(anleitung);
+    assert.equal((await stand()).zustimmung, zustimmung);
+  }
+  assert.equal(empfangen.length, 0);
+  await page.close();
+  await sw.evaluate(() => chrome.storage.local.clear());
+  console.log('ok: Frage nach der Installation, jede Antwort wird gespeichert und führt zur Anleitung');
+}
+
 try {
   const istEigen = (w) => w.url().endsWith('/src/background.js');
   sw = context.serviceWorkers().find(istEigen) ?? await context.waitForEvent('serviceworker', istEigen);
   const popupUrl = new URL('popup.html', sw.url()).href;
+  await nachInstallation();
   const CODES = ['texterkennung', 'seite-ohne-text', 'viewer-unbekannt'];
   const erwartet = ['neu', 'bisher'].flatMap((a) => CODES.map((c) => `${a}/${c}`)).sort();
   await umgebauterViewer();
