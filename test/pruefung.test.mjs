@@ -6,7 +6,7 @@ import vm from 'node:vm';
 
 const context = vm.createContext({});
 vm.runInContext(`${readFileSync(new URL('../src/pruefung.js', import.meta.url), 'utf8')}\nthis.BelegtextPruefung = BelegtextPruefung;`, context);
-const { ocrLineWords, checkValues } = context.BelegtextPruefung;
+const { ocrLineWords, checkValues, suchmuster } = context.BelegtextPruefung;
 
 const word = (text, confidence, x0, x1, y0 = 0, y1 = 26) => ({ text, confidence, bbox: { x0, x1, y0, y1 } });
 /* Ergebnisse kommen aus einem eigenen vm-Kontext, daher als einfache Arrays vergleichen. */
@@ -100,4 +100,21 @@ test('18 Zeichen ohne passende Prüfziffer: nur Hinweis, Text bleibt', () => {
   assert.equal(text, 'WVWZZZ1J5XW0O00106');
   assert.deepEqual([...notes.map((n) => n.message)], ['FIN unsicher, bitte prüfen']);
   assert.deepEqual(messages('AB12345678901234CD'), []);
+});
+
+const findet = (eingabe, text) => [...text.matchAll(suchmuster(eingabe))].map((m) => m[0]);
+
+test('Suche: Nummern und Beträge in anderer Schreibweise', () => {
+  assert.deepEqual(findet('DE89370400440532013000', 'IBAN DE89 3704 0044 0532 0130 00 BIC'), ['DE89 3704 0044 0532 0130 00']);
+  assert.deepEqual(findet('DE89 3704 0044', 'DE893704004405'), ['DE8937040044']);
+  assert.deepEqual(findet('1234,56', 'Summe 1.234,56 €'), ['1.234,56']);
+  assert.deepEqual(findet('1.234,56', 'Summe 1234,56 €'), ['1234,56']);
+  assert.deepEqual(findet('re-2026-047', 'Rechnung RE-2026-04711'), ['RE-2026-047']);
+});
+
+test('Suche: Text ohne Groß-/Kleinschreibung, kurze Zahlen nicht über Spalten hinweg', () => {
+  assert.deepEqual(findet('öl filter', 'Ölfilter und ÖL  FILTER'), ['Ölfilter', 'ÖL  FILTER']);
+  assert.deepEqual(findet('12', '1 2 12'), ['12']);
+  assert.deepEqual(findet('(Art.-Nr. BB/4471)', 'Satz (Art.-Nr. BB/4471)'), ['(Art.-Nr. BB/4471)']);
+  assert.equal(suchmuster('   '), null);
 });

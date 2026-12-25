@@ -27,6 +27,8 @@ globalThis.BelegtextFehler = (() => {
     texterkennung: 'Texterkennung fehlgeschlagen',
     'texterkennung-wiederholt': 'Texterkennung erst mit neuem Worker gelungen',
     kopieren: 'Kopieren vom Browser abgelehnt',
+    'ansicht-merken': 'Drehung oder Zoom konnte nicht gelesen oder gemerkt werden',
+    'drehen-knopf': 'DUos Drehknopf hat die Seite nicht wie erwartet gedreht',
     'kost-widget': 'Kein Dojo-Widget am KOST-Feld gefunden, Wert nur im Feld gesetzt',
     'kost-zugriff': 'KOST-Auswahl für die bisherige Ansicht nicht registriert',
     unerwartet: 'Unerwarteter Fehler',

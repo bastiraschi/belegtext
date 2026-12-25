@@ -9,6 +9,9 @@
  *   - gescannte PDFs und Seitenbilder: lokale Texterkennung mit Tesseract (WebAssembly) im
  *     Offscreen-Dokument der Erweiterung (src/ocr.html), außerhalb der DATEV-Seite
  *
+ * Drehung und Zoom merken (src/ansicht.js), Suche im Beleg (src/suche.js) und Tastenkürzel
+ * (src/tasten.js) bauen darauf auf; was sie davon brauchen, steht am Ende in BelegtextViewer.
+ *
  * Keine Netzwerkzugriffe. Fehler gehen als Code ohne Inhalte an src/fehler.js.
  * Inoffiziell, keine Verbindung zur DATEV eG.
  *
@@ -40,11 +43,22 @@
   const textContents = new WeakMap();
   /** PDFPageProxy -> Map<rotation, Promise<OcrLine[]>> */
   const pdfOcrResults = new WeakMap();
-  /** Bild-URL -> Promise<OcrLine[]> (begrenzt, älteste fliegen raus) */
+  /** Bild-URL und Drehung -> Promise<OcrLine[]> (begrenzt, älteste fliegen raus) */
   const imageOcrResults = new Map();
 
   let pdfjs;
   const { melden } = BelegtextFehler;
+  const { queryAllRoots } = BelegtextDuo;
+
+  /**
+   * Was src/ansicht.js und src/suche.js erfahren müssen:
+   *   seite  { host, warten }       Seite fertig gezeichnet; der Textlayer kommt erst nach dem an warten()
+   *                                 übergebenen Promise. Stellt src/ansicht.js Zoom oder Drehung ein, wird
+   *                                 die Seite dabei neu gezeichnet und nur einmal erkannt
+   *   layer  { host }               Textlayer der Seite steht oder ist entfallen
+   */
+  const ereignisse = new EventTarget();
+  const senden = (name, detail) => ereignisse.dispatchEvent(new CustomEvent(name, { detail }));
 
   /* ------------------------------------------------------------------ */
   /* 1. pdf.js der Belegbildanzeige abfangen                             */
@@ -137,19 +151,6 @@
     return new TextEncoder().encode(pdf);
   }
 
-  /**
-   * Der Viewer läuft entweder als eigener Frame (duo-belegbildanzeige) oder als Web Component
-   * mit offener Shadow-Root direkt in der Belege-App (duo-belege). Shadow-Roots sind für
-   * document.querySelectorAll unsichtbar, deshalb wird hier jede Root abgesucht.
-   */
-  function queryAllRoots(selector, root = document) {
-    const found = [...root.querySelectorAll(selector)];
-    for (const el of root.querySelectorAll('*')) {
-      if (el.shadowRoot) found.push(...queryAllRoots(selector, el.shadowRoot));
-    }
-    return found;
-  }
-
   /** Seiten, die der Viewer vor der Hook-Installation gezeichnet hat, bekommen erst beim nächsten Rendern (Zoom, Blättern) einen Textlayer. */
   function reportMissedPages() {
     const missed = queryAllRoots(`${HOST_SELECTOR} > canvas`).filter((c) => c.width > 0 && !renders.has(c));
@@ -205,14 +206,17 @@
 
     // Alter Layer passt ab jetzt nicht mehr zum Canvas-Inhalt.
     clearHost(host);
-    const job = { kind: 'pdf', page, rotation: viewport.rotation, rendering: true };
+    const job = {
+      kind: 'pdf', page, rotation: viewport.rotation, drehung: (viewport.rotation - page.rotate + 360) % 360, rendering: true,
+    };
     renders.set(canvas, job);
     watchCanvas(canvas);
 
     task.promise.then(
       () => {
         job.rendering = false;
-        if (renders.get(canvas) === job) layerBauen(host, canvas, job);
+        if (renders.get(canvas) !== job) return;
+        seiteFertig(host, canvas, job);
       },
       (err) => {
         job.rendering = false;
@@ -232,17 +236,25 @@
 
     const { a, b } = context.getTransform();
     clearHost(host);
-    const job = { kind: 'image', image, rotated: Math.abs(b) > 1e-6 || a < 0 };
+    const job = { kind: 'image', image, drehung: (Math.round(Math.atan2(b, a) / (Math.PI / 2)) * 90 + 360) % 360 };
     renders.set(canvas, job);
     watchCanvas(canvas);
     // drawImage ist synchron; der Viewer kann im selben Durchlauf aber noch weitere Aufrufe machen.
     setTimeout(() => {
-      if (renders.get(canvas) === job) layerBauen(host, canvas, job);
+      if (renders.get(canvas) !== job) return;
+      seiteFertig(host, canvas, job);
     });
   }
 
+  async function seiteFertig(host, canvas, job) {
+    const abwarten = [];
+    senden('seite', { host, warten: (promise) => abwarten.push(promise) });
+    await Promise.all(abwarten);
+    if (renders.get(canvas) === job) layerBauen(host, canvas, job);
+  }
+
   function layerBauen(host, canvas, job) {
-    buildLayer(host, canvas, job).catch((err) => {
+    buildLayer(host, canvas, job).then(() => senden('layer', { host }), (err) => {
       if (istAktuell(canvas, job)) melden('textlayer', err);
     });
   }
@@ -271,16 +283,11 @@
       }
     }
 
-    if (job.kind === 'image' && job.rotated) {
-      warn('Gedrehte Seitenbilder werden nicht unterstützt – Ansicht zurückdrehen.');
-      return;
-    }
-
     // Scan oder Seitenbild: Texterkennung.
     const status = showStatus(host, 'Texterkennung …');
     let lines;
     try {
-      lines = job.kind === 'pdf' ? await recognizePdfPage(job.page, job.rotation) : await recognizeImage(job.image);
+      lines = job.kind === 'pdf' ? await recognizePdfPage(job.page, job.rotation) : await recognizeImage(job.image, job.drehung);
     } catch (err) {
       if (err instanceof GetrenntError) {
         // Bleibt stehen: Bis zum Neuladen der Seite wird hier nichts mehr erkannt.
@@ -335,8 +342,12 @@
     return layer;
   }
 
+  function layerVon(host) {
+    return host.querySelector(`:scope > .${LAYER_CLASS}`);
+  }
+
   function clearHost(host) {
-    host.querySelector(`:scope > .${LAYER_CLASS}`)?.remove();
+    layerVon(host)?.remove();
   }
 
   function showStatus(host, text) {
@@ -354,7 +365,7 @@
     for (const { target: canvas } of entries) {
       const host = canvas.closest(HOST_SELECTOR);
       const job = renders.get(canvas);
-      if (!host || !job || !host.querySelector(`:scope > .${LAYER_CLASS}`)) continue;
+      if (!host || !job || !layerVon(host)) continue;
       layerBauen(host, canvas, job);
     }
   });
@@ -363,7 +374,10 @@
       if (canvas.width === 0 || canvas.height === 0) {
         renders.delete(canvas);
         const host = canvas.closest(HOST_SELECTOR);
-        if (host) clearHost(host);
+        if (host) {
+          clearHost(host);
+          senden('layer', { host });
+        }
       }
     }
   });
@@ -393,26 +407,46 @@
    * Seite im Offscreen-Dokument der Erweiterung (src/ocr.html). Der Weg dorthin: MessageChannel zu
    * src/bridge.js (isolierte Welt, hat chrome.runtime), von dort über den Service Worker.
    */
-  let ocrPort = null;
-  let ocrRequestId = 0;
-  /** id -> { resolve, reject } offener Aufträge */
-  const ocrRequests = new Map();
+  let port = null;
+  let auftragId = 0;
+  /** id -> { resolve, reject } offener Aufträge an src/bridge.js */
+  const auftraege = new Map();
 
   function bridgePort() {
-    if (!ocrPort) {
+    if (!port) {
       const { port1, port2 } = new MessageChannel();
       port1.onmessage = ({ data }) => {
-        const request = ocrRequests.get(data.id);
-        if (!request) return; // nach Zeitüberschreitung verworfen
-        ocrRequests.delete(data.id);
-        if (data.getrennt) request.reject(new GetrenntError());
-        else if (data.error) request.reject(Object.assign(new Error(data.error), { ort: data.ort }));
-        else request.resolve(data.lines);
+        if (data.ereignis) { // von der Brücke aus: geänderte Einstellungen, Taste aus dem Erfassungsformular
+          senden(data.ereignis, data.wert);
+          return;
+        }
+        const auftrag = auftraege.get(data.id);
+        if (!auftrag) return; // nach Zeitüberschreitung verworfen
+        auftraege.delete(data.id);
+        if (data.getrennt) auftrag.reject(new GetrenntError());
+        else if (data.error) auftrag.reject(Object.assign(new Error(data.error), { ort: data.ort }));
+        else auftrag.resolve(data.ergebnis);
       };
-      window.postMessage('belegtext-ocr', location.origin, [port2]);
-      ocrPort = port1;
+      window.postMessage('belegtext-bruecke', location.origin, [port2]);
+      port = port1;
     }
-    return ocrPort;
+    return port;
+  }
+
+  /** Auftrag an src/bridge.js; dort steht, welche es gibt. */
+  function auftrag(art, daten, { transfer = [], zeitlimit = 0 } = {}) {
+    const id = ++auftragId;
+    return new Promise((resolve, reject) => {
+      const timer = zeitlimit && setTimeout(() => {
+        auftraege.delete(id);
+        reject(new Error(`„${art}“ ohne Ergebnis nach ${zeitlimit / 1000} s`));
+      }, zeitlimit);
+      auftraege.set(id, {
+        resolve: (ergebnis) => { clearTimeout(timer); resolve(ergebnis); },
+        reject: (err) => { clearTimeout(timer); reject(err); },
+      });
+      bridgePort().postMessage({ id, art, daten }, transfer);
+    });
   }
 
   /** Gescannte PDF-Seite: in 300 dpi rendern und erkennen. */
@@ -436,20 +470,23 @@
     return byRotation.get(rotation);
   }
 
-  /** Seitenbild vom Server: hochskalieren und erkennen. */
-  function recognizeImage(image) {
-    const key = image.currentSrc || image.src;
+  /** Seitenbild vom Server: so gedreht, wie es angezeigt wird, hochskalieren und erkennen. */
+  function recognizeImage(image, drehung) {
+    const key = `${drehung} ${image.currentSrc || image.src}`;
     if (!imageOcrResults.has(key)) {
       const scale = Math.min(IMAGE_OCR_UPSCALE, OCR_MAX_SIDE / Math.max(image.naturalWidth, image.naturalHeight));
       const canvas = document.createElement('canvas');
-      canvas.width = Math.round(image.naturalWidth * scale);
-      canvas.height = Math.round(image.naturalHeight * scale);
+      const width = Math.round(image.naturalWidth * scale);
+      const height = Math.round(image.naturalHeight * scale);
+      [canvas.width, canvas.height] = drehung % 180 ? [height, width] : [width, height];
       const context = canvas.getContext('2d');
       context.imageSmoothingEnabled = true;
       context.imageSmoothingQuality = 'high';
       context.fillStyle = '#fff';
       context.fillRect(0, 0, canvas.width, canvas.height);
-      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      context.translate(canvas.width / 2, canvas.height / 2);
+      context.rotate((drehung * Math.PI) / 180);
+      context.drawImage(image, -width / 2, -height / 2, width, height);
 
       const result = ocr(canvas);
       result.catch(() => imageOcrResults.delete(key));
@@ -462,18 +499,7 @@
   /** Ergebnis: Zeilen mit Wörtern, Koordinaten relativ zur Seite im Bereich 0..1. */
   async function ocr(canvas) {
     const bitmap = await createImageBitmap(canvas);
-    const id = ++ocrRequestId;
-    return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => {
-        ocrRequests.delete(id);
-        reject(new Error(`Texterkennung ohne Ergebnis nach ${OCR_TIMEOUT_MS / 1000} s`));
-      }, OCR_TIMEOUT_MS);
-      ocrRequests.set(id, {
-        resolve: (lines) => { clearTimeout(timer); resolve(lines); },
-        reject: (err) => { clearTimeout(timer); reject(err); },
-      });
-      bridgePort().postMessage({ id, bitmap }, [bitmap]);
-    });
+    return auftrag('texterkennung', bitmap, { transfer: [bitmap], zeitlimit: OCR_TIMEOUT_MS });
   }
 
   const measureContext = document.createElement('canvas').getContext('2d');
@@ -744,4 +770,14 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => el.classList.remove('belegtext-toast--visible'), warning ? 4000 : 1600);
   }
+
+  /** Für src/ansicht.js, src/suche.js und src/tasten.js. */
+  globalThis.BelegtextViewer = {
+    ereignisse, auftrag, GetrenntError, stylesIn, layerVon, textSpans, continues, hinweis: toast,
+    /** Seiten des angezeigten Belegs von oben nach unten; noch nicht gezeichnete haben keinen Layer. */
+    seiten: () => queryAllRoots(HOST_SELECTOR).filter((host) => host.querySelector(':scope > canvas')),
+    belegOffen: () => queryAllRoots(`${HOST_SELECTOR} > canvas`).some((canvas) => renders.has(canvas) && canvas.getClientRects().length > 0),
+    /** Letzter Zeichenauftrag der Seite: { kind, page | image, drehung }. */
+    jobVon: (host) => renders.get(host.querySelector(':scope > canvas')),
+  };
 })();
