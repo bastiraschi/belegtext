@@ -23,6 +23,6 @@ Chrome verlangt mindestens einen, besser drei bis fünf Screenshots in **1280×8
 7. **Suche:** Gescannte Musterrechnung, Strg+F, „04711“ eingegeben: Suchleiste oben rechts mit „1 von 3“, Treffer farbig hinterlegt.
 8. **Tastenkürzel und Merken:** Optionsseite, oberer Teil „Belegansicht“ mit den drei Schaltern und der Liste der Tastenkürzel.
 
-Chrome nimmt höchstens fünf Bilder. Empfohlene Auswahl ab 1.6.0: 1 (Doppelklick), 3 (Scan), 7 (Suche), 6 (KOST-Auswahl), 8 (Tastenkürzel).
+Chrome nimmt höchstens fünf Bilder. Auswahl ab 1.6.0: 1 (Doppelklick), 3 (Scan), 7 (Suche), 2 (Markieren), 8 (Tastenkürzel), alle in der neuen Belegansicht.
 
 Optional ein kurzes GIF (5–10 Sekunden) von Motiv 1 für Community-Beiträge. Die Projektseite braucht keins: Sie zeigt eine nachgebaute, interaktive Vorschau mit dem Musterbeleg.
