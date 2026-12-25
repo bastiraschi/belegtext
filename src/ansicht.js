@@ -190,11 +190,13 @@
     zoomFertig.add(beleg);
     const ziel = einstellungen.zoomWert;
     if (Duo.zoomWert() === ziel) return;
-    if (await undZeichnen(host, () => Duo.zoomWaehlen(ziel))) return;
+    const wert = prozent(ziel);
+    if (wert === null || wert === 100) {
+      await undZeichnen(host, () => Duo.zoomWaehlen(ziel));
+      return;
+    }
     // Mit „+“ und „−“ eingestellte Werte stehen nicht in der Auswahl: in denselben Schritten annähern.
     // Bei „Seitengröße“ ist die Prozentzahl unbekannt, der erste Schritt zeigt sie.
-    const wert = prozent(ziel);
-    if (wert === null) return;
     const abstand = () => {
       const jetzt = prozent(Duo.zoomWert() ?? '');
       return jetzt === null ? Infinity : jetzt - wert;
@@ -240,7 +242,6 @@
     if (!event.isTrusted) return;
     const name = Duo.getroffen(event);
     if (name) bedient(name);
-    else if (event.composedPath().some((el) => el instanceof Element && el.matches('[role="option"]'))) bedient('zoom');
   }, true);
 
   BelegtextViewer.ansicht = { bedient };

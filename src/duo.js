@@ -61,6 +61,7 @@ globalThis.BelegtextDuo = (() => {
   /** Welches Element ein Ereignis getroffen hat, oder null. */
   function getroffen(event) {
     const pfad = event.composedPath().filter((el) => el instanceof Element);
+    if (pfad.some((el) => el === zoomListe())) return 'zoom-auswahl';
     return Object.keys(BEDIENUNG).find((name) => pfad.some((el) => el.matches(BEDIENUNG[name]))) ?? null;
   }
 
@@ -74,16 +75,28 @@ globalThis.BelegtextDuo = (() => {
     return feld ? text(feld) || null : null;
   }
 
-  /** Eintrag der Zoomauswahl mit diesem Text wählen; false, wenn es ihn nicht gibt. */
+  /** Aufgeklappte Zoomauswahl; das Formular der neuen Ansicht hat eigene Listen mit demselben Aufbau. */
+  function zoomListe() {
+    const feld = erstes(ZOOMFELD);
+    const id = feld?.getAttribute('aria-controls');
+    return id ? feld.getRootNode().getElementById(id) : null;
+  }
+
+  /**
+   * Eintrag der Zoomauswahl mit diesem Text wählen; false, wenn es ihn nicht gibt. Die Auswahl holt sich
+   * dabei sonst den Fokus, auch aus dem Formular nebenan, in dem der Nutzer vielleicht schon tippt.
+   */
   async function zoomWaehlen(wert) {
     const feld = erstes(ZOOMFELD);
     if (!feld) return false;
+    feld.focus = () => {};
     feld.click();
     await new Promise((resolve) => { requestAnimationFrame(() => requestAnimationFrame(resolve)); });
     // Einen frei eingestellten Wert führt DUo als ausgeblendeten Eintrag.
-    const eintrag = queryAllRoots('[role="option"]').find((o) => o.getClientRects().length > 0 && text(o) === wert);
+    const eintrag = [...(zoomListe()?.querySelectorAll('[role="option"]') ?? [])].find((o) => o.getClientRects().length > 0 && text(o) === wert);
     if (eintrag) eintrag.click();
-    else feld.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true, cancelable: true }));
+    else feld.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true, composed: true, cancelable: true }));
+    delete feld.focus;
     return Boolean(eintrag);
   }
 

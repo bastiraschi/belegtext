@@ -233,3 +233,62 @@ button {
 code {
   font: 12.5px ui-monospace, Consolas, monospace;
 }
+
+.abschnitt {
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+#belegansicht {
+  margin-top: 16px;
+}
+
+#belegansicht .schalter small {
+  display: block;
+}
+
+#belegansicht .schalter {
+  margin: 10px 0;
+}
+
+.drehungen {
+  margin: -4px 0 0 24px;
+}
+
+.drehungen button {
+  padding: 3px 10px;
+  background: transparent;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.drehungen button:disabled {
+  border-color: var(--line);
+  color: var(--text-2);
+  cursor: default;
+}
+
+.kuerzel {
+  width: auto;
+  margin-left: 24px;
+}
+
+.kuerzel td {
+  padding: 3px 16px 3px 0;
+  vertical-align: baseline;
+}
+
+.kuerzel td:first-child {
+  white-space: nowrap;
+}
+
+kbd {
+  padding: 1px 6px;
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: var(--surface);
+  font: 12px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}

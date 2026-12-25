@@ -3,19 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 version=$(node -p "require('./manifest.json').version")
-node --check src/pruefung.js
-node --check src/belegtext.js
-node --check src/ocr.js
-node --check src/bridge.js
-node --check src/auswahlsuche.js
-node --check src/background.js
-node --check src/fehler.js
-node --check src/fehler-bruecke.js
-node --check src/berichte.js
-node --check src/popup.js
-node --check src/kostenstellen.js
-node --check src/kostenstellen-seite.js
-node --check src/optionen.js
+for datei in src/*.js; do node --check "$datei"; done
 # Kein extern gehosteter Code (MV3-Regel): Der Chrome Web Store lehnt schon ungenutzte
 # CDN-Adressen als Standardwert ab („Blue Argon“). Erlaubt sind nur die eigenen Seiten auf
 # rasch.finance und die DATEV-Adressen aus dem Manifest.

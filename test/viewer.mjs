@@ -21,6 +21,7 @@ const files = {
   '/pdfjs/pdf.worker.min.mjs': [join(root, 'node_modules/pdfjs-dist/build/pdf.worker.min.mjs'), 'text/javascript'],
   '/digital.pdf': [join(root, 'store/musterbelege/Musterrechnung_digital.pdf'), 'application/pdf'],
   '/scan.pdf': [join(root, 'store/musterbelege/Musterrechnung_scan.pdf'), 'application/pdf'],
+  '/mehrseitig.pdf': [join(root, 'test/mehrseitig.pdf'), 'application/pdf'], // pdfunite: digital, digital, scan
 };
 
 /*
@@ -28,8 +29,8 @@ const files = {
  * ist: feste ids, keine Beschriftung, „+“ und „−“ ändern um den Faktor 1,5 bis höchstens 300 %, gedreht
  * wird nur die Seite aus dem Seitenfeld, und dabei wird aus „Seitengröße“ eine Prozentzahl. Wie in DUo
  * rendert er erst, wenn pdf.js fertig konfiguriert ist, öffnet jeden Beleg ungedreht in „Seitengröße“
- * und zeichnet nur Seiten, die in den sichtbaren Bereich kommen; die übrigen haben einen Canvas-Puffer
- * von 0×0. Der Beleg „mehrseitig“ hat drei Seiten.
+ * und zeichnet eine Seite erst, wenn sie in den sichtbaren Bereich kommt; bis dahin hat sie einen
+ * Canvas-Puffer von 0×0, danach bleibt sie gezeichnet. Der Beleg „mehrseitig“ hat drei Seiten.
  */
 function viewerHtml(shadow, fall, wartenMs) {
   return `<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0}</style></head><body>
@@ -46,6 +47,7 @@ function viewerHtml(shadow, fall, wartenMs) {
   const viewer = document.getElementById('viewer');
   const root = ${shadow} ? viewer.attachShadow({ mode: 'open' }) : viewer;
   // Wie in DUo: Pfeil zum nächsten Beleg liegt im Baum nach der Seite, absolut über dem Bild, ohne z-index.
+  // In der bisherigen Ansicht gehört er dem Formular (test/tasten.mjs), hier steht er nur für die Überdeckung.
   const taste = (name, zeichen) => '<button id="top-command-bar-button-' + name + '">' + zeichen + '</button>';
   root.innerHTML = '<div id="leiste" style="height:40px">'
     + taste('previous-page', '︿') + '<span>Seite</span><input id="top-command-bar-input-page-number" value="1" size="2"><span id="von"></span>' + taste('next-page', '﹀')
@@ -53,7 +55,7 @@ function viewerHtml(shadow, fall, wartenMs) {
     + '<div id="top-command-bar-dropdown-scale-input" style="display:inline-block;width:120px"><div id="zoom" role="combobox" tabindex="0" aria-expanded="false"></div></div>'
     + taste('scale-increment', '+') + taste('rotate-left', '↶') + taste('rotate-right', '↷') + '</div>'
     + '<div style="position:relative"><div id="rollen" style="height:1240px;overflow:auto"></div>'
-    + '<button id="pfeil" aria-label="Nächster Beleg" style="position:absolute;left:700px;top:400px;width:40px;height:40px">›</button></div>';
+    + '<button id="pfeil" aria-label="${shadow ? 'Nächster Beleg' : 'Formular'}" style="position:absolute;left:700px;top:400px;width:40px;height:40px">›</button></div>';
   const $ = (id) => root.querySelector('#' + id);
   const knopf = (name) => $('top-command-bar-button-' + name);
   const seitenfeld = $('top-command-bar-input-page-number');
@@ -90,9 +92,9 @@ function viewerHtml(shadow, fall, wartenMs) {
     const oben = $('rollen').getBoundingClientRect().top + 200;
     seitenfeld.value = 1 + Math.max(0, seiten.findLastIndex((s) => s.host.getBoundingClientRect().top < oben));
   });
-  // Angular Material: Liste im Dokument, der frei eingestellte Wert steht ausgeblendet mit darin.
+  // Angular Material: Liste in derselben Root, der frei eingestellte Wert steht ausgeblendet mit darin.
   $('zoom').addEventListener('click', () => {
-    if (document.getElementById('zoomliste')) return;
+    if (root.querySelector('#zoomliste')) return;
     const liste = document.createElement('div');
     liste.id = 'zoomliste';
     liste.setAttribute('role', 'listbox');
@@ -102,12 +104,13 @@ function viewerHtml(shadow, fall, wartenMs) {
       eintrag.setAttribute('role', 'option');
       eintrag.textContent = wert ?? alsProzent(faktor());
       eintrag.hidden = !wert;
-      eintrag.addEventListener('click', () => { liste.remove(); zoom = wert; ansichtAendern(); });
+      eintrag.addEventListener('click', () => { liste.remove(); $('zoom').focus(); zoom = wert; ansichtAendern(); });
       liste.appendChild(eintrag);
     }
-    document.body.appendChild(liste);
+    root.appendChild(liste);
+    $('zoom').setAttribute('aria-controls', 'zoomliste');
   });
-  $('zoom').addEventListener('keydown', (e) => { if (e.key === 'Escape') document.getElementById('zoomliste')?.remove(); });
+  $('zoom').addEventListener('keydown', (e) => { if (e.key === 'Escape') root.querySelector('#zoomliste')?.remove(); });
 
   class Seite {
     constructor(quelle) {
@@ -131,11 +134,7 @@ function viewerHtml(shadow, fall, wartenMs) {
       return this.zeichnen();
     }
     async zeichnen() {
-      if (!this.sichtbar) {
-        this.canvas.width = this.canvas.height = 0;
-        this.gezeichnet = null;
-        return;
-      }
+      if (!this.sichtbar && !this.canvas.width) return;
       const stand = zoom + this.drehung;
       if (this.gezeichnet === stand) return;
       this.gezeichnet = stand;
@@ -157,11 +156,12 @@ function viewerHtml(shadow, fall, wartenMs) {
     }
   }
 
-  async function pdfSeite(datei) {
-    const page = await (await lib.getDocument('/' + datei).promise).getPage(1);
+  async function pdfSeiten(datei) {
+    const pdf = await lib.getDocument('/' + datei).promise;
+    const pages = await Promise.all(Array.from({ length: pdf.numPages }, (_, i) => pdf.getPage(i + 1)));
     // Belegtext patcht render() am Prototyp; der echte Viewer rendert ebenfalls erst später.
-    while (Object.getPrototypeOf(page).render.name !== 'belegtextRender') await new Promise((r) => setTimeout(r, 50));
-    return page;
+    while (Object.getPrototypeOf(pages[0]).render.name !== 'belegtextRender') await new Promise((r) => setTimeout(r, 50));
+    return pages;
   }
 
   // Seitenbild wie vom Server: PNG in ~96 dpi, als <img> mit Blob-URL per drawImage gezeichnet.
@@ -179,14 +179,12 @@ function viewerHtml(shadow, fall, wartenMs) {
 
   // Jeder Aufruf öffnet den Beleg neu, wie beim Blättern; Belegtext erkennt ihn dann erneut.
   window.belegZeigen = async (fall = FALL) => {
-    const quellen = [];
-    for (const datei of ${JSON.stringify(FALL_PDF)}[fall]) {
-      const page = await pdfSeite(datei);
-      quellen.push(fall === 'bild' ? await seitenbild(page) : page);
-    }
+    const pages = await pdfSeiten(${JSON.stringify(FALL_PDF)}[fall]);
+    const quellen = fall === 'bild' ? [await seitenbild(pages[0])] : pages;
     for (const s of seiten) { s.beobachter.disconnect(); s.host.remove(); }
     zoom = SEITENGROESSE;
     seitenfeld.value = 1;
+    $('rollen').scrollTop = 0;
     seiten = quellen.map((q) => new Seite(q));
     seiten[0].host.insertAdjacentHTML('beforeend', '<div class="ocr-wrapper" tabindex="-1" style="position:absolute;left:520px;top:600px;padding:2px;border:2px solid green">KASTEN-4711</div>');
     await ansichtAendern();
@@ -194,7 +192,7 @@ function viewerHtml(shadow, fall, wartenMs) {
   await window.belegZeigen();
 </script></body></html>`;
 }
-const FALL_PDF = { digital: ['digital.pdf'], scan: ['scan.pdf'], bild: ['scan.pdf'], mehrseitig: ['digital.pdf', 'digital.pdf', 'scan.pdf'] };
+const FALL_PDF = { digital: 'digital.pdf', scan: 'scan.pdf', bild: 'scan.pdf', mehrseitig: 'mehrseitig.pdf' };
 
 /** Beantwortet im Browserkontext alle Anfragen an die Adresse der Ansicht mit dem Nachbau (?fall=digital|scan|bild|mehrseitig, &warten=<ms> bis zum ersten Beleg). */
 export async function viewerAusliefern(context, ansicht) {

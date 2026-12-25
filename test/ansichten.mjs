@@ -104,11 +104,22 @@ async function schritt(page, s, fremd) {
     await gemerkt(page, 'ansicht', (w) => w?.zoomWert === '150%');
     await neuOeffnen(page);
     await zustand(page, s.name, { zoom: '150%', drehung: '0' });
-    await page.locator('#zoom').click();
-    await page.getByRole('option', { name: 'Seitengröße' }).click();
-    await gemerkt(page, 'ansicht', (w) => w?.zoomWert === 'Seitengröße');
-    await neuOeffnen(page);
-    await zustand(page, s.name, { zoom: 'Seitengröße', drehung: '0' });
+    for (const wert of ['Seitenbreite', 'Seitengröße']) {
+      await page.locator('#zoom').click();
+      await page.getByRole('option', { name: wert }).click();
+      await gemerkt(page, 'ansicht', (w) => w?.zoomWert === wert);
+      await page.evaluate(() => {
+        const host = document.getElementById('viewer');
+        (host.shadowRoot ?? document).activeElement?.blur();
+      });
+      await neuOeffnen(page);
+      await zustand(page, s.name, { zoom: wert, drehung: '0' });
+      const fokus = await page.evaluate(() => {
+        const host = document.getElementById('viewer');
+        return (host.shadowRoot ?? document).activeElement?.id === 'zoom';
+      });
+      if (fokus) throw new Error(`${s.name}: Zoomauswahl hat sich den Fokus geholt`);
+    }
     return;
   }
   if (s.aktion === 'tasten') {
@@ -120,6 +131,7 @@ async function schritt(page, s, fremd) {
       await page.keyboard.press(taste);
       await zustand(page, taste, soll);
     }
+    if (new URL(page.url()).hostname !== 'duo-belege.apps.datev.de') return; // Pfeile im Formular: test/tasten.mjs
     await page.keyboard.press('Alt+n');
     const klicks = await page.evaluate(() => window.pfeilKlicks) - vorher;
     if (klicks !== 1) throw new Error(`Alt+N: Pfeil hat ${klicks} Klicks bekommen statt 1`);
