@@ -8,7 +8,7 @@ for datei in src/*.js; do node --check "$datei"; done
 # CDN-Adressen als Standardwert ab („Blue Argon“). Erlaubt sind nur die eigenen Seiten auf
 # rasch.finance und die DATEV-Adressen aus dem Manifest.
 if grep -oE 'https?://[^"'"'"' )]+' src/*.js vendor/*.js vendor/core/*.js \
-    | grep -vE ':https://(rasch\.finance/|duo-[a-z]+\.apps\.datev\.de/)'; then
+    | grep -vE ':https://(rasch\.finance/|duo-[a-z]+\.apps\.datev\.de(/|$))'; then
   echo "Fremde Adresse im Code (siehe oben). vendor/ mit scripts/vendor-tesseract.mjs neu erzeugen." >&2
   exit 1
 fi

@@ -111,6 +111,13 @@ async function schritt(page, s, fremd) {
     await gemerkt(page, 'ansicht', (w) => w?.zoomWert === '150%');
     await neuOeffnen(page);
     await zustand(page, s.name, { zoom: '150%', drehung: '0', oben: 0 });
+    // Beides zusammen: Der Beleg wird beim Öffnen zweimal gezeichnet, erst in der alten Größe.
+    await klick(page, 'rotate-right');
+    await gemerkt(page, 'drehungen', (w) => w?.length === 1 && w[0][1] === 90);
+    await neuOeffnen(page);
+    await zustand(page, `${s.name} mit Drehung`, { zoom: '150%', drehung: '90' });
+    await klick(page, 'rotate-left');
+    await gemerkt(page, 'drehungen', (w) => w?.length === 0);
     for (const wert of ['Seitenbreite', 'Seitengröße']) {
       await page.locator('#zoom').click();
       await page.getByRole('option', { name: wert }).click();
@@ -139,6 +146,7 @@ async function schritt(page, s, fremd) {
       await page.keyboard.press(taste);
       await zustand(page, taste, soll);
     }
+    await hinweisWeg(page);
     await page.keyboard.press('Alt+n');
     if (ohneZugriff) { // Mit Zugriff: test/tasten.mjs
       await hinweisIst(page, 'Alt+N und Alt+V brauchen „Zugriff erlauben“ in den Belegtext-Einstellungen');
@@ -165,7 +173,7 @@ async function schritt(page, s, fremd) {
     await neuOeffnen(page);
     await zustand(page, s.name, { drehung: '0' });
   }
-  await page.evaluate(() => document.querySelector('.belegtext-toast')?.classList.remove('belegtext-toast--visible'));
+  await hinweisWeg(page);
   if (s.aktion === 'strg-c') {
     await page.keyboard.press('Control+C');
   } else if (s.aktion === 'suche') {
@@ -198,6 +206,9 @@ async function schritt(page, s, fremd) {
   }
   await hinweisIst(page, s.hinweis, s.name);
 }
+
+/** Hinweis des vorigen Schritts ausblenden, damit hinweisIst() nur den neuen sieht. */
+const hinweisWeg = (page) => page.evaluate(() => document.querySelector('.belegtext-toast')?.classList.remove('belegtext-toast--visible'));
 
 async function hinweisIst(page, soll, schritt = 'Hinweis') {
   const hinweis = await page.waitForFunction(() => {

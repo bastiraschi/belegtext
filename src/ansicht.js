@@ -73,7 +73,7 @@
   /* ---------- Ablauf ---------- */
 
   /** Belegtext bedient DUo gerade selbst; neu gezeichnete Seiten sind dann keine Eingabe des Nutzers. */
-  let stelltEin = false;
+  let stelltEin = null; // { host, fertig: Promise }
   /** Belege, deren Zoom schon eingestellt ist. */
   let zoomFertig = new Set();
   /** Seite -> Beleg, für den der Nutzer sie seit dem Öffnen selbst gedreht hat: Hier zählt nur noch, was er einstellt. */
@@ -83,7 +83,11 @@
   /** Seiten, die gezeichnet wurden, während Belegtext eine andere einstellte. */
   const nachzuholen = new Set();
 
-  ereignisse.addEventListener('seite', ({ detail: { host, warten } }) => warten(pruefen(host)));
+  // Zwischenstände der Seite, die Belegtext gerade einstellt, bekommen keinen Textlayer; alle anderen sofort.
+  ereignisse.addEventListener('seite', ({ detail: { host, warten } }) => {
+    if (stelltEin?.host === host) warten(stelltEin.fertig);
+    warten(pruefen(host));
+  });
 
   async function pruefen(host) {
     if (!einstellungen || !jobVon(host)) return;
@@ -106,13 +110,15 @@
       if (einstellungen.drehung) drehungMerken(job).catch(fehler('ansicht-merken'));
       return;
     }
-    stelltEin = true;
+    let beenden;
+    stelltEin = { host, fertig: new Promise((resolve) => { beenden = resolve; }) };
     try {
       await drehungWiederherstellen(host);
       // Nach dem Drehen, denn „Seitenbreite“ hängt davon ab und DUo behält beim Drehen nur die Prozentzahl.
       await zoomWiederherstellen(host);
     } finally {
-      stelltEin = false;
+      stelltEin = null;
+      beenden();
       const offen = [...nachzuholen];
       nachzuholen.clear();
       offen.forEach(pruefen);
