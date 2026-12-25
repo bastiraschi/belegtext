@@ -1,5 +1,13 @@
 # Änderungen
 
+## 1.5.0 – 2026-12-25
+
+- Fehler automatisch melden, nur nach Zustimmung: Tritt ein Fehler auf, öffnet sich einmal das Popup am Symbol mit der Frage, ob Belegtext Fehler künftig melden darf. Vor einem „Ja“ wird nichts gesendet, „Nein“ löscht den aufgezeichneten Fehler; ändern lässt sich die Antwort jederzeit im Popup
+- Ein Bericht an rasch.finance besteht nur aus Fehlercode, Stelle im Programmcode von Belegtext, Belegansicht (neu oder bisher) und den Versionen von Belegtext und Browser. Fehlertexte, Adressen und Inhalte aus Belegen sind nie enthalten; derselbe Fehler geht höchstens einmal am Tag hinaus
+- Belegtext erkennt auch stille Ausfälle: angezeigte Seiten ohne Textebene und Belege in einem unbekannten Aufbau, etwa nach einer Änderung durch DATEV
+- Gilt für beide Belegansichten; keine neue Berechtigung
+- Neuer Test `npm run fehlerberichte`
+
 ## 1.4.2 – 2026-12-22
 
 - „Texterkennung fehlgeschlagen“ bleibt nicht mehr dauerhaft bestehen: Startete Tesseract einmal nicht oder blieb es beim Erkennen hängen, scheiterten bisher auch alle folgenden Scans und Seitenbilder. Belegtext beendet den gescheiterten Worker jetzt und wiederholt die Seite einmal mit einem neuen

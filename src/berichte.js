@@ -16,9 +16,9 @@ const BERICHTE_URL = 'https://rasch.finance/api/fehlerbericht';
 const BERICHTE_SPEICHER = 'fehlerberichte';
 const BERICHTE_OFFEN_MAX = 20;
 const ANSICHT_JE_ADRESSE = {
-  'https://duo-belege.apps.datev.de': 'neu',
-  'https://duo-belegbildanzeige.apps.datev.de': 'bisher',
-  'https://duo-belegebank.apps.datev.de': 'bisher',
+  'duo-belege.apps.datev.de': 'neu',
+  'duo-belegbildanzeige.apps.datev.de': 'bisher',
+  'duo-belegebank.apps.datev.de': 'bisher',
 };
 
 /** „Edge 143“, „Chrome 143“: Marke und Hauptversion, mehr nicht. */
@@ -100,14 +100,14 @@ chrome.action.setBadgeBackgroundColor({ color: '#b42318' });
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.ziel === 'fehler' || message.ziel === 'fehler-ungefangen') {
     const fehler = message.ziel === 'fehler' ? message.fehler : BelegtextFehler.ungefangen(message.stack);
-    if (fehler && BelegtextFehler.gueltig(fehler)) fehlerAufnehmen(fehler, ANSICHT_JE_ADRESSE[sender.origin] ?? '');
+    if (fehler && BelegtextFehler.gueltig(fehler)) fehlerAufnehmen(fehler, ANSICHT_JE_ADRESSE[new URL(sender.origin).host] ?? '');
     return false;
   }
   if (message.ziel === 'fehler-zustimmung' && sender.url === chrome.runtime.getURL('src/popup.html')) {
     mitStand(async (stand) => {
       stand.zustimmung = message.zustimmung;
       if (stand.zustimmung) await offeneSenden(stand);
-      else stand.offen = [];
+      else Object.assign(stand, { offen: [], gesendet: {} });
     }).then(() => sendResponse({ ok: true }));
     return true;
   }

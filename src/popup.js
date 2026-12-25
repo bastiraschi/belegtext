@@ -39,7 +39,7 @@ document.querySelector('[data-page="optionen"]').addEventListener('click', (even
 
 document.querySelector('[data-page="datenschutz"]').addEventListener('click', (event) => {
   event.preventDefault();
-  open('https://rasch.finance/datenschutz.html');
+  open('https://rasch.finance/datenschutz.html#fehlerberichte');
 });
 
 const frage = document.getElementById('frage');
