@@ -1,9 +1,10 @@
 /*
  * Belegtext – Service Worker.
  *
- * Öffnet einmalig nach der Installation die Anleitung auf rasch.finance und hinterlegt die
- * Feedbackseite, die der Browser beim Entfernen der Erweiterung öffnet. Beides braucht keine
- * Berechtigung. Übergeben wird nur die Versionsnummer, keine Daten aus DATEV.
+ * Öffnet einmalig nach der Installation src/willkommen.html (Frage nach Fehlerberichten, danach die
+ * Anleitung auf rasch.finance) und hinterlegt die Feedbackseite, die der Browser beim Entfernen der
+ * Erweiterung öffnet. Beides braucht keine Berechtigung. Übergeben wird nur die Versionsnummer,
+ * keine Daten aus DATEV.
  *
  * Außerdem leitet er Seitenbilder von src/bridge.js an das Offscreen-Dokument (src/ocr.html)
  * weiter, in dem die Texterkennung läuft (Berechtigung „offscreen“). Ein Frame der Erweiterung
@@ -75,7 +76,7 @@ function belegebankAbgleichen() {
 
 chrome.runtime.onInstalled.addListener(({ reason }) => {
   if (reason === chrome.runtime.OnInstalledReason.INSTALL) {
-    chrome.tabs.create({ url: `${SITE}/start/?v=${VERSION}` });
+    chrome.tabs.create({ url: chrome.runtime.getURL('src/willkommen.html') });
   }
   belegebankAbgleichen();
 });

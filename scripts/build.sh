@@ -13,6 +13,7 @@ node --check src/fehler.js
 node --check src/fehler-bruecke.js
 node --check src/berichte.js
 node --check src/popup.js
+node --check src/willkommen.js
 node --check src/kostenstellen.js
 node --check src/kostenstellen-seite.js
 node --check src/optionen.js
