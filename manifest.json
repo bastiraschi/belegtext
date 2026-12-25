@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Belegtext für DATEV Unternehmen online (DUo)",
-  "version": "1.4.2",
+  "version": "1.5.0",
   "description": "Text in der Belegansicht von DATEV Unternehmen online (DUo) markieren und kopieren – auch bei Scans. Inoffiziell, läuft lokal.",
   "homepage_url": "https://rasch.finance/belegtext/",
   "minimum_chrome_version": "116",
@@ -37,6 +37,7 @@
         "https://duo-belegbildanzeige.apps.datev.de/*"
       ],
       "js": [
+        "src/fehler-bruecke.js",
         "src/bridge.js"
       ],
       "all_frames": true,
@@ -48,6 +49,7 @@
         "https://duo-belegbildanzeige.apps.datev.de/*"
       ],
       "js": [
+        "src/fehler.js",
         "src/pruefung.js",
         "src/belegtext.js"
       ],

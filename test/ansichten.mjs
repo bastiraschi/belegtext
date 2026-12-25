@@ -160,6 +160,13 @@ try {
       await page.close();
     }
   }
+  // Fehlerfreie Abläufe dürfen keinen Fehlerbericht erzeugen, auch die Selbstprüfung nicht.
+  const eigen = context.serviceWorkers().find((w) => w.url().endsWith('/src/background.js'));
+  const berichte = await eigen.evaluate(async () => (await chrome.storage.local.get('fehlerberichte')).fehlerberichte?.offen ?? []);
+  if (berichte.length) {
+    fehler++;
+    console.log(`Fehlerberichte ohne Fehler: ${berichte.map((b) => `${b.ansicht}/${b.code} ${b.ort}`).join(', ')}`);
+  }
 } finally {
   await context.close();
   rmSync(profile, { recursive: true, force: true });

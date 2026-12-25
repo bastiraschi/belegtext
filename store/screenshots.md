@@ -18,6 +18,6 @@ Chrome verlangt mindestens einen, besser drei bis fünf Screenshots in **1280×8
 3. **Scan:** Gescannte Musterrechnung, die IBAN markiert, der Hinweis „IBAN geprüft – Kopiert: DE89 …“ ist unten sichtbar. Alternativ Doppelklick auf den Rechnungsbetrag `388,18 €`.
 4. **Texterkennung läuft:** Gescannte Musterrechnung direkt nach dem Öffnen, Hinweis „Texterkennung …“ oben rechts.
 6. **KOST-Auswahl:** In den Optionen eine Musterliste (z. B. 100 Verwaltung, 200 Vertrieb, 4711 Werkstatt) hinterlegen, im Erfassungsformular eines Musterbelegs das Feld KOST1 anklicken und „Wer“ tippen: Auswahl mit „4711 Werkstatt“ sichtbar. Nicht speichern.
-5. **Feedback:** Belegtext-Symbol angeheftet, Popup geöffnet („Wie läuft es mit Belegtext?“ mit den drei Kategorien), daneben die Musterrechnung.
+5. **Feedback:** Belegtext-Symbol angeheftet, Popup geöffnet („Wie läuft es mit Belegtext?“ mit den drei Kategorien), daneben die Musterrechnung. Unten im Popup steht seit 1.5.0 der Schalter „Fehler automatisch an rasch.finance melden“; ältere Bilder neu aufnehmen.
 
 Optional ein kurzes GIF (5–10 Sekunden) von Motiv 1 für Community-Beiträge. Die Projektseite braucht keins: Sie zeigt eine nachgebaute, interaktive Vorschau mit dem Musterbeleg.

@@ -62,9 +62,10 @@
     canvas.getContext('2d').drawImage(bitmap, 0, 0);
     bitmap.close();
 
-    const { data } = await versuch(canvas).catch((err) => {
-      console.warn('[Belegtext] Texterkennung wird mit neuem Worker wiederholt', err);
-      return versuch(canvas);
+    const { data } = await versuch(canvas).catch(async (err) => {
+      const zweiter = await versuch(canvas);
+      BelegtextFehler.melden('texterkennung-wiederholt', err);
+      return zweiter;
     });
     const w = canvas.width;
     const h = canvas.height;
@@ -96,7 +97,7 @@
       (lines) => sendResponse({ lines }),
       (err) => {
         console.warn('[Belegtext] Texterkennung fehlgeschlagen', err);
-        sendResponse({ error: String(err?.message ?? err) });
+        sendResponse({ error: String(err?.message ?? err), ort: BelegtextFehler.beschreiben('texterkennung', err).ort });
       },
     )).then(() => {
       clearTimeout(leerlaufTimer);

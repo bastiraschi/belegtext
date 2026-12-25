@@ -13,7 +13,22 @@
     <small id="version"></small>
   </header>
 
-  <main class="body">
+  <section class="body frage" id="frage" hidden>
+    <p class="question">Belegtext ist auf einen Fehler gestoßen. Dürfen wir solche Fehler automatisch erfahren?</p>
+    <p class="erklaerung">An rasch.finance geht dann nur, <b>welcher</b> Fehler auftrat und wo im Programm, in welcher Belegansicht und mit welcher Version von Belegtext und Browser. Nie Belege, Beträge, Namen oder Mandantendaten.</p>
+    <details>
+      <summary>Genau das würde gesendet</summary>
+      <pre id="berichte"></pre>
+      <p class="erklaerung">Für die Übertragung ist wie bei jeder Verbindung Ihre IP-Adresse nötig. Wir speichern sie nicht.</p>
+    </details>
+    <div class="antworten">
+      <button type="button" class="choice" data-zustimmung="ja">Ja, automatisch senden</button>
+      <button type="button" class="choice" data-zustimmung="nein">Nein, nichts senden</button>
+    </div>
+    <p class="privacy">Freiwillig und jederzeit hier im Popup änderbar. <a href="#" data-page="datenschutz">Datenschutz</a></p>
+  </section>
+
+  <main class="body" id="feedback">
     <p class="question">Wie läuft es mit Belegtext?</p>
     <div class="choices">
       <button type="button" class="choice" data-typ="problem">
@@ -31,6 +46,8 @@
     </div>
     <p class="privacy">Öffnet ein Formular auf rasch.finance. Aus DATEV wird nichts übernommen.</p>
   </main>
+
+  <label class="schalter" id="schalter"><input type="checkbox" id="automatisch"> Fehler automatisch an rasch.finance melden</label>
 
   <footer class="foot">
     <a href="#" data-page="start">Anleitung</a>

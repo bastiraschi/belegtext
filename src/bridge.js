@@ -19,7 +19,7 @@ window.addEventListener('message', (event) => {
   port.onmessage = async ({ data: { id, bitmap } }) => {
     try {
       const antwort = await chrome.runtime.sendMessage({ ziel: 'hintergrund', bild: await alsPng(bitmap) });
-      port.postMessage(antwort.error ? { id, error: antwort.error } : { id, lines: antwort.lines });
+      port.postMessage(antwort.error ? { id, error: antwort.error, ort: antwort.ort } : { id, lines: antwort.lines });
     } catch (err) {
       port.postMessage(chrome.runtime?.id ? { id, error: String(err?.message ?? err) } : { id, getrennt: true });
     }

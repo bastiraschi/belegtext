@@ -40,7 +40,7 @@
     const wert = input.getAttribute('data-belegtext-wert');
     const widget = widgetVon(input);
     if (!widget) {
-      console.warn('Belegtext KOST (Seite): kein Dojo-Widget am Feld gefunden, Wert nur im Feld gesetzt');
+      BelegtextFehler.melden('kost-widget');
       return;
     }
     // priorityChange = true: wie eine abgeschlossene Eingabe, das Widget meldet onChange.
