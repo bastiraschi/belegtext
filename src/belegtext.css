@@ -49,7 +49,10 @@
   height: 0;
 }
 
+/* DUos neue Ansicht färbt markierten Text weiß; hier muss er durchsichtig bleiben, die Schrift zeigt das Belegbild. */
 .belegtext-layer ::selection {
+  color: transparent;
+  -webkit-text-fill-color: transparent;
   background: rgba(0, 100, 255, 0.28);
 }
 

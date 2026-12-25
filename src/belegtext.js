@@ -553,11 +553,41 @@
     return [...layer.querySelectorAll('span:not(.markedContent)')].filter((span) => span.firstChild?.nodeType === Node.TEXT_NODE && span.textContent.trim());
   }
 
-  function caretNear(layer, x, y) {
+  /*
+   * Text kann auf dem Bildschirm quer oder auf dem Kopf stehen: gedrehte Seite oder quer gesetzter
+   * Text im PDF. Gerechnet wird deshalb in Koordinaten, in denen die Leserichtung nach rechts zeigt.
+   */
+  const leserichtungen = new WeakMap();
+
+  /** Leserichtung in Vierteldrehungen im Uhrzeigersinn: Drehung des Textstücks plus Drehung des Layers. */
+  function leserichtung(span) {
+    if (!leserichtungen.has(span)) {
+      const winkel = [span, span.closest(`.${LAYER_CLASS}`)].reduce((summe, el) => {
+        const { a, b } = new DOMMatrixReadOnly(getComputedStyle(el).transform);
+        return summe + Math.atan2(b, a);
+      }, 0);
+      leserichtungen.set(span, (Math.round(winkel / (Math.PI / 2)) + 4) % 4);
+    }
+    return leserichtungen.get(span);
+  }
+
+  const inLeserichtung = (richtung, x, y) => [[x, y], [y, -x], [-x, -y], [-y, x]][richtung];
+
+  /** Rechteck eines Textstücks oder einzelner Zeichen daraus. */
+  function rechteck(el, richtung) {
+    const r = el.getBoundingClientRect();
+    const [x0, y0] = inLeserichtung(richtung, r.left, r.top);
+    const [x1, y1] = inLeserichtung(richtung, r.right, r.bottom);
+    return { left: Math.min(x0, x1), right: Math.max(x0, x1), top: Math.min(y0, y1), bottom: Math.max(y0, y1) };
+  }
+
+  function caretNear(layer, bildschirmX, bildschirmY) {
     let nearest = null;
     let nearestDistance = Infinity;
     for (const span of textSpans(layer)) {
-      const r = span.getBoundingClientRect();
+      const richtung = leserichtung(span);
+      const r = rechteck(span, richtung);
+      const [x, y] = inLeserichtung(richtung, bildschirmX, bildschirmY);
       const dy = y < r.top ? r.top - y : y > r.bottom ? y - r.bottom : 0;
       const dx = x < r.left ? r.left - x : x > r.right ? x - r.right : 0;
       const distance = dy * 4 + dx; // Zeile wichtiger als horizontale Nähe
@@ -567,17 +597,19 @@
       }
     }
     if (!nearest) return null;
-    const node = nearest.firstChild;
-    return { node, offset: offsetAt(node, x) };
+    return { node: nearest.firstChild, offset: offsetAt(nearest, bildschirmX, bildschirmY) };
   }
 
   /** Zeichenposition per Messung der einzelnen Zeichen – unabhängig davon, welches Element am Punkt oben liegt. */
-  function offsetAt(node, x) {
+  function offsetAt(span, bildschirmX, bildschirmY) {
+    const node = span.firstChild;
+    const richtung = leserichtung(span);
+    const [x] = inLeserichtung(richtung, bildschirmX, bildschirmY);
     const range = document.createRange();
     for (let i = 0; i < node.length; i++) {
       range.setStart(node, i);
       range.setEnd(node, i + 1);
-      const r = range.getBoundingClientRect();
+      const r = rechteck(range, richtung);
       if (x < (r.left + r.right) / 2) return i;
     }
     return node.length;
@@ -586,9 +618,11 @@
   /** Zwei Textstücke gehören zur selben Zeichenkette, wenn sie auf einer Zeile ohne Lücke aneinanderstoßen. */
   function continues(left, right) {
     if (/\s$/.test(left.textContent) || /^\s/.test(right.textContent)) return false;
-    const a = left.getBoundingClientRect();
-    const b = right.getBoundingClientRect();
-    const height = Math.min(a.height, b.height);
+    const richtung = leserichtung(left);
+    if (leserichtung(right) !== richtung) return false;
+    const a = rechteck(left, richtung);
+    const b = rechteck(right, richtung);
+    const height = Math.min(a.bottom - a.top, b.bottom - b.top);
     const gap = b.left - a.right;
     return Math.abs(a.top - b.top) < height / 2 && gap > -height && gap < height * 0.3;
   }

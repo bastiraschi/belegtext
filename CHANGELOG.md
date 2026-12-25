@@ -5,9 +5,11 @@
 - Drehung merken: Ein Beleg, den man in DUo gedreht hat, öffnet sich beim nächsten Mal wieder so, je Seite. Gemerkt wird nur im eigenen Browser, am Beleg in DUo ändert sich nichts. Gespeichert werden eine Prüfsumme der Seite und der Winkel, kein Inhalt, kein Name und kein Datum; in den Optionen löschbar
 - Zoom merken: Jeder Beleg öffnet sich in der zuletzt gewählten Größe
 - Suche im geöffneten Beleg mit Strg+F, auch in Scans, über mehrere Seiten und bei Werten, die das PDF in Stücke zerlegt; IBAN und Beträge mit oder ohne Leerzeichen. Nach Escape bleibt der Treffer markiert. Ein zweites Strg+F öffnet die Suche des Browsers
-- Tastenkürzel: Alt+N/V nächster/voriger Beleg, Alt+Bild ab/auf nächste/vorige Seite, Alt+R/L drehen, Alt+Plus/Minus Zoom. Sie lösen DUos eigene Knöpfe aus und speichern nie. Aus dem Erfassungsformular der bisherigen Ansicht heraus wirken sie mit dem Zugriff, den man in den Optionen erteilt
+- Tastenkürzel: Alt+N/V nächster/voriger Beleg, Alt+Bild ab/auf nächste/vorige Seite, Alt+R/L drehen, Alt+Plus/Minus Zoom. Sie lösen DUos eigene Knöpfe aus und speichern nie. Aus dem Erfassungsformular der bisherigen Ansicht heraus wirken sie mit dem Zugriff, den man in den Optionen erteilt; fehlt er, sagt ein Hinweis Bescheid
 - Drehung, Zoom und Tastenkürzel lassen sich in den Optionen einzeln abschalten
 - Text auch in gedrehten Seitenbildern; in gedrehten digitalen PDFs liegt der Text jetzt an der richtigen Stelle
+- Doppelklick und Ziehen funktionieren auch in quer liegendem Text
+- Neue Belegansicht: Markierter Text bleibt lesbar, DUos weiße Markierungsschrift liegt nicht mehr darüber
 - Texterkennung startet schneller: Die Übergabe des Seitenbilds wartete auf Leerlauf der Seite, gemessen 1 bis 7 Sekunden, jetzt rund 0,1 Sekunden
 - Gilt für beide Belegansichten; keine neue Berechtigung
 - Neuer Test `npm run tasten`

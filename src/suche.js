@@ -167,6 +167,8 @@
     feld.setAttribute('aria-label', 'Im Beleg suchen');
     feld.autocomplete = 'off';
     feld.spellcheck = false;
+    // Passwortmanager sollen das Feld in Ruhe lassen: Ihr Menü verdeckt die Treffer.
+    for (const name of ['data-1p-ignore', 'data-lpignore', 'data-bwignore', 'data-protonpass-ignore']) feld.setAttribute(name, 'true');
     anzeige = document.createElement('span');
     anzeige.setAttribute('role', 'status');
     leiste.append(

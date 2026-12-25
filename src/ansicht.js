@@ -188,8 +188,13 @@
     const beleg = belegVon(jobVon(host));
     if (zoomFertig.has(beleg)) return;
     zoomFertig.add(beleg);
-    const ziel = einstellungen.zoomWert;
-    if (Duo.zoomWert() === ziel) return;
+    if (Duo.zoomWert() === einstellungen.zoomWert) return;
+    await zoomEinstellen(host, einstellungen.zoomWert);
+    // DUo hält beim Zoomen die Mitte fest; ein frisch geöffneter Beleg soll aber oben anfangen.
+    seiten()[0]?.scrollIntoView({ block: 'start', inline: 'nearest' });
+  }
+
+  async function zoomEinstellen(host, ziel) {
     const wert = prozent(ziel);
     if (wert === null || wert === 100) {
       await undZeichnen(host, () => Duo.zoomWaehlen(ziel));

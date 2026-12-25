@@ -60,8 +60,15 @@
   }
 
   function weiterreichen(aktion) {
-    if (viewer) viewer.auftrag('taste', aktion).catch(() => {}); // getrennt: Der Hinweis zum Neuladen steht am Beleg
-    else chrome.runtime.sendMessage({ ziel: 'taste', aktion });
+    if (!viewer) {
+      chrome.runtime.sendMessage({ ziel: 'taste', aktion });
+      return;
+    }
+    viewer.auftrag('taste', aktion).then(({ formularErlaubt }) => {
+      if (BelegtextDuo.PFEILE_IM_FORMULAR && aktion.startsWith('beleg-') && !formularErlaubt) {
+        viewer.hinweis('Alt+N und Alt+V brauchen „Zugriff erlauben“ in den Belegtext-Einstellungen', true);
+      }
+    }, () => {}); // getrennt: Der Hinweis zum Neuladen steht am Beleg
   }
 
   window.addEventListener('keydown', (event) => {

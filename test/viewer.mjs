@@ -65,7 +65,7 @@ function viewerHtml(shadow, fall, wartenMs) {
   let seiten = [];
   let zoom;
   // Zustand für die Tests lesbar.
-  window.zustand = () => ({ zoom, drehung: seiten.map((s) => s.drehung).join('/'), seite: Number(seitenfeld.value) });
+  window.zustand = () => ({ zoom, oben: Math.round($('rollen').scrollTop), drehung: seiten.map((s) => s.drehung).join('/'), seite: Number(seitenfeld.value) });
 
   const faktor = () => (zoom.endsWith('%') ? parseFloat(zoom.replace(',', '.')) / 100 : zoom === SEITENGROESSE ? 1 : 1.2);
   const alsProzent = (wert) => (Math.round(wert * 1000) / 10).toString().replace('.', ',') + '%';
@@ -74,7 +74,14 @@ function viewerHtml(shadow, fall, wartenMs) {
     $('von').textContent = 'von ' + seiten.length;
   }
   const ansichtAendern = () => { leisteZeigen(); return Promise.all(seiten.map((s) => s.anordnen())); };
-  const stufe = (mal) => () => { zoom = alsProzent(Math.min(3, faktor() * mal)); ansichtAendern(); };
+  // Wie DUo die Mitte des Ausschnitts festhalten; ein vergrößerter Beleg beginnt dadurch nicht mehr oben.
+  const stufe = (mal) => () => {
+    const rollen = $('rollen');
+    const mitte = (rollen.scrollTop + rollen.clientHeight / 2) / faktor();
+    zoom = alsProzent(Math.min(3, faktor() * mal));
+    ansichtAendern();
+    rollen.scrollTop = mitte * faktor() - rollen.clientHeight / 2;
+  };
   knopf('scale-increment').addEventListener('click', stufe(1.5));
   knopf('scale-decrement').addEventListener('click', stufe(1 / 1.5));
   const drehen = (grad) => () => {

@@ -58,6 +58,9 @@ globalThis.BelegtextDuo = (() => {
     return true;
   }
 
+  /** Bisherige Ansicht: Die Pfeile liegen im Formular, das Belegtext nur mit dem Zugriff aus den Optionen erreicht. */
+  const PFEILE_IM_FORMULAR = location.hostname === 'duo-belegbildanzeige.apps.datev.de';
+
   /** Welches Element ein Ereignis getroffen hat, oder null. */
   function getroffen(event) {
     const pfad = event.composedPath().filter((el) => el instanceof Element);
@@ -103,5 +106,5 @@ globalThis.BelegtextDuo = (() => {
   /** Seite, auf die sich die Werkzeugleiste gerade bezieht („Seite [1] von 3“). DUo dreht nur diese. */
   const aktuelleSeite = () => Number(erstes(SEITENFELD)?.value);
 
-  return { queryAllRoots, knopf, ausloesen, getroffen, zoomWert, zoomWaehlen, aktuelleSeite };
+  return { queryAllRoots, knopf, ausloesen, getroffen, zoomWert, zoomWaehlen, aktuelleSeite, PFEILE_IM_FORMULAR };
 })();

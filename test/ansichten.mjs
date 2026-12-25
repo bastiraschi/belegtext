@@ -78,7 +78,14 @@ function positionImLayer(muster) {
   };
   const first = rectAt(match.index);
   const last = rectAt(match.index + match[0].length - 1);
-  return { x0: first.left + 1, y0: (first.top + first.bottom) / 2, x1: last.right - 1, y1: (last.top + last.bottom) / 2 };
+  const mitte = (r) => ({ x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 });
+  const [a, b] = [mitte(first), mitte(last)];
+  if (Math.abs(b.y - a.y) > Math.abs(b.x - a.x)) { // quer liegender Text
+    return b.y > a.y
+      ? { x0: a.x, y0: first.top + 1, x1: b.x, y1: last.bottom - 1 }
+      : { x0: a.x, y0: first.bottom - 1, x1: b.x, y1: last.top + 1 };
+  }
+  return { x0: first.left + 1, y0: a.y, x1: last.right - 1, y1: b.y };
 }
 
 async function schritt(page, s, fremd) {
@@ -103,7 +110,7 @@ async function schritt(page, s, fremd) {
     await klick(page, 'scale-increment');
     await gemerkt(page, 'ansicht', (w) => w?.zoomWert === '150%');
     await neuOeffnen(page);
-    await zustand(page, s.name, { zoom: '150%', drehung: '0' });
+    await zustand(page, s.name, { zoom: '150%', drehung: '0', oben: 0 });
     for (const wert of ['Seitenbreite', 'Seitengröße']) {
       await page.locator('#zoom').click();
       await page.getByRole('option', { name: wert }).click();
@@ -123,6 +130,7 @@ async function schritt(page, s, fremd) {
     return;
   }
   if (s.aktion === 'tasten') {
+    const ohneZugriff = new URL(page.url()).hostname !== 'duo-belege.apps.datev.de'; // Pfeile liegen im Formular
     const vorher = await page.evaluate(() => window.pfeilKlicks);
     for (const [taste, soll] of [
       ['Alt+r', { drehung: '90' }], ['Alt+l', { drehung: '0' }],
@@ -131,8 +139,11 @@ async function schritt(page, s, fremd) {
       await page.keyboard.press(taste);
       await zustand(page, taste, soll);
     }
-    if (new URL(page.url()).hostname !== 'duo-belege.apps.datev.de') return; // Pfeile im Formular: test/tasten.mjs
     await page.keyboard.press('Alt+n');
+    if (ohneZugriff) { // Mit Zugriff: test/tasten.mjs
+      await hinweisIst(page, 'Alt+N und Alt+V brauchen „Zugriff erlauben“ in den Belegtext-Einstellungen');
+      return;
+    }
     const klicks = await page.evaluate(() => window.pfeilKlicks) - vorher;
     if (klicks !== 1) throw new Error(`Alt+N: Pfeil hat ${klicks} Klicks bekommen statt 1`);
     return;
@@ -143,6 +154,11 @@ async function schritt(page, s, fremd) {
     await gemerkt(page, 'drehungen', (w) => w?.length === 1 && w[0][1] === 270);
     await neuOeffnen(page);
     await zustand(page, s.name, { drehung: '270' });
+    if (page.url().endsWith('fall=digital')) { // quer liegende Scans liest die Texterkennung nicht
+      await schritt(page, SCHRITTE[0], fremd);
+      const satz = 'Sehr geehrte Damen und Herren';
+      await schritt(page, { name: 'Ziehen im quer liegenden Text', aktion: 'ziehen', muster: satz, hinweis: `Kopiert: ${satz}` }, fremd);
+    }
     // Der Textlayer dreht mit: Um 180° weiter steht die Seite auf dem Kopf, um 90° wieder richtig.
     await klick(page, 'rotate-right');
     await gemerkt(page, 'drehungen', (w) => w?.length === 0);
@@ -180,11 +196,15 @@ async function schritt(page, s, fremd) {
       await page.mouse.up();
     }
   }
+  await hinweisIst(page, s.hinweis, s.name);
+}
+
+async function hinweisIst(page, soll, schritt = 'Hinweis') {
   const hinweis = await page.waitForFunction(() => {
     const el = document.querySelector('.belegtext-toast.belegtext-toast--visible');
     return el ? el.textContent : null;
   }, null, { timeout: 3000 }).then((h) => h.jsonValue(), () => '(kein Hinweis)');
-  if (hinweis !== s.hinweis) throw new Error(`${s.name}: erwartet „${s.hinweis}“, war „${hinweis}“`);
+  if (hinweis !== soll) throw new Error(`${schritt}: erwartet „${soll}“, war „${hinweis}“`);
 }
 
 /* DUos Knöpfe mit echter Maus: Belegtext wertet nur Klicks des Nutzers als Eingabe. */

@@ -95,8 +95,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 chrome.permissions.onAdded.addListener(belegebankAbgleichen);
 chrome.permissions.onRemoved.addListener(belegebankAbgleichen);
 
-chrome.runtime.onMessage.addListener((message, sender) => {
-  if (message.ziel === 'taste' && sender.tab) chrome.tabs.sendMessage(sender.tab.id, { ziel: 'taste', aktion: message.aktion });
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message.ziel !== 'taste' || !sender.tab) return false;
+  chrome.tabs.sendMessage(sender.tab.id, { ziel: 'taste', aktion: message.aktion });
+  chrome.permissions.contains({ origins: BELEGEBANK_ADRESSE }).then((formularErlaubt) => sendResponse({ formularErlaubt }));
+  return true;
 });
 
 /** Es darf nur ein Offscreen-Dokument geben; gleichzeitige Aufträge warten auf dasselbe. */
