@@ -15,8 +15,12 @@
  * Optionen den optionalen Zugriff erteilt hat (Berechtigung „scripting“), samt dem Teil in der Seite
  * (src/kostenstellen-seite.js), der den gewählten Wert über DATEVs Dojo-Widget setzt; wird der Zugriff
  * entzogen, entfernt er die Registrierung wieder. In der neuen Ansicht steht das Script im Manifest.
+ *
+ * Fehlerberichte (nur mit Zustimmung) stehen in src/berichte.js.
  */
 'use strict';
+
+importScripts('fehler.js', 'berichte.js');
 
 const SITE = 'https://rasch.finance/belegtext';
 const VERSION = chrome.runtime.getManifest().version;
@@ -30,7 +34,7 @@ const BELEGEBANK = [
   {
     id: 'kostenstellen-belegebank',
     matches: BELEGEBANK_ADRESSE,
-    js: ['src/kostenstellen.js'],
+    js: ['src/fehler-bruecke.js', 'src/kostenstellen.js'],
     css: ['src/kostenstellen.css'],
     allFrames: true,
     runAt: 'document_idle',
@@ -38,7 +42,7 @@ const BELEGEBANK = [
   {
     id: 'kostenstellen-belegebank-seite',
     matches: BELEGEBANK_ADRESSE,
-    js: ['src/kostenstellen-seite.js'],
+    js: ['src/fehler.js', 'src/kostenstellen-seite.js'],
     world: 'MAIN',
     allFrames: true,
     runAt: 'document_idle',
@@ -62,7 +66,10 @@ function belegebankAbgleichen() {
     const { erlaubt, vorhanden } = await belegebankStand();
     if (vorhanden.length) await chrome.scripting.unregisterContentScripts({ ids: vorhanden });
     if (erlaubt) await chrome.scripting.registerContentScripts(BELEGEBANK);
-  }).catch((err) => console.error('Belegtext: KOST-Auswahl für die bisherige Ansicht', err));
+  }).catch((err) => {
+    console.error('Belegtext: KOST-Auswahl für die bisherige Ansicht', err);
+    fehlerAufnehmen(BelegtextFehler.beschreiben('kost-zugriff', err), 'bisher');
+  });
   return abgleich;
 }
 
@@ -105,6 +112,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.ziel !== 'hintergrund' || !sender.tab) return false;
   offscreen()
     .then(() => chrome.runtime.sendMessage({ ziel: 'texterkennung', bild: message.bild }))
-    .then(sendResponse, (err) => sendResponse({ error: String(err?.message ?? err) }));
+    .then(sendResponse, (err) => sendResponse({ error: String(err?.message ?? err), ort: BelegtextFehler.beschreiben('texterkennung', err).ort }));
   return true;
 });

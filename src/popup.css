@@ -138,3 +138,62 @@ body {
   color: var(--text);
   border-color: var(--text);
 }
+
+[hidden] {
+  display: none !important;
+}
+
+.frage {
+  border-bottom: 1px solid var(--line);
+}
+
+.erklaerung,
+.frage summary {
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+.frage summary {
+  cursor: pointer;
+}
+
+.frage pre {
+  max-height: 140px;
+  margin: 6px 0;
+  padding: 8px;
+  overflow: auto;
+  border-radius: 6px;
+  background: var(--surface);
+  font: 11px/1.4 ui-monospace, Consolas, monospace;
+}
+
+.frage .privacy a {
+  color: inherit;
+}
+
+.antworten {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.antworten .choice {
+  justify-content: center;
+  text-align: center;
+}
+
+.schalter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--line);
+  color: var(--text-2);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.schalter input {
+  margin: 0;
+  accent-color: var(--accent);
+}

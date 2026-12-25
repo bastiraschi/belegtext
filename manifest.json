@@ -37,6 +37,7 @@
         "https://duo-belegbildanzeige.apps.datev.de/*"
       ],
       "js": [
+        "src/fehler-bruecke.js",
         "src/bridge.js"
       ],
       "all_frames": true,
@@ -48,6 +49,7 @@
         "https://duo-belegbildanzeige.apps.datev.de/*"
       ],
       "js": [
+        "src/fehler.js",
         "src/pruefung.js",
         "src/belegtext.js"
       ],

@@ -9,7 +9,7 @@
  *   - gescannte PDFs und Seitenbilder: lokale Texterkennung mit Tesseract (WebAssembly) im
  *     Offscreen-Dokument der Erweiterung (src/ocr.html), außerhalb der DATEV-Seite
  *
- * Keine Netzwerkzugriffe außerhalb der Erweiterung, keine Telemetrie.
+ * Keine Netzwerkzugriffe. Fehler gehen als Code ohne Inhalte an src/fehler.js.
  * Inoffiziell, keine Verbindung zur DATEV eG.
  *
  * Lizenz: MIT
@@ -44,6 +44,7 @@
   const imageOcrResults = new Map();
 
   let pdfjs;
+  const { melden } = BelegtextFehler;
 
   /* ------------------------------------------------------------------ */
   /* 1. pdf.js der Belegbildanzeige abfangen                             */
@@ -73,11 +74,11 @@
     (function waitForWorker() {
       const { workerSrc, workerPort } = lib.GlobalWorkerOptions;
       if (workerSrc || workerPort) {
-        installRenderHook(lib).catch((err) => warn('Hook konnte nicht installiert werden', err));
+        installRenderHook(lib).catch((err) => melden('pdfjs-hook', err));
         return;
       }
       if (Date.now() - started > LIB_TIMEOUT_MS) {
-        warn('pdf.js-Worker der Belegbildanzeige wurde nicht konfiguriert');
+        melden('pdfjs-worker');
         return;
       }
       setTimeout(waitForWorker, 25);
@@ -155,13 +156,47 @@
     if (missed.length) warn(`${missed.length} Seite(n) vor der Initialisierung gerendert – Text erscheint nach Zoom oder Blättern.`);
   }
 
+  /*
+   * Stille Ausfälle: Ändert DATEV den Viewer, wirft Belegtext keinen Fehler, der Beleg bleibt nur
+   * ohne Text. Deshalb regelmäßig nach angezeigten Seiten suchen, die keiner der beiden Hooks
+   * gesehen hat. Gemeldet wird erst, was zwei Prüfungen lang so bleibt, und einmal pro Seitenaufruf.
+   */
+  const SELBSTPRUEFUNG_MS = 15000;
+  const BELEG_MIN_BREITE = 400;
+
+  function istBelegGross(canvas) {
+    return canvas.isConnected && canvas.clientWidth >= BELEG_MIN_BREITE;
+  }
+
+  let unbekanntGemeldet = false;
+  function viewerUnbekannt() {
+    if (unbekanntGemeldet) return;
+    unbekanntGemeldet = true;
+    melden('viewer-unbekannt');
+  }
+
+  let verdaechtig = new Set();
+  const selbstpruefung = setInterval(() => {
+    if (document.hidden) return;
+    const ohneText = queryAllRoots(`${HOST_SELECTOR} > canvas`).filter((c) => istBelegGross(c) && !renders.has(c)
+      && c.width > 0 && !(c.width === 300 && c.height === 150)); // 300×150: noch nicht gezeichnet
+    if (ohneText.some((c) => verdaechtig.has(c))) {
+      melden('seite-ohne-text');
+      clearInterval(selbstpruefung);
+    }
+    verdaechtig = new Set(ohneText);
+  }, SELBSTPRUEFUNG_MS);
+
   /* ------------------------------------------------------------------ */
   /* 2. Textlayer pro gerenderter Seite                                  */
   /* ------------------------------------------------------------------ */
 
   function onRenderStart(canvas, page, viewport, task) {
     const host = canvas.closest(HOST_SELECTOR);
-    if (!host) return; // eigene OCR-Renderings, Miniaturansichten
+    if (!host) { // eigene OCR-Renderings, Miniaturansichten
+      if (istBelegGross(canvas)) viewerUnbekannt();
+      return;
+    }
 
     // Alter Layer passt ab jetzt nicht mehr zum Canvas-Inhalt.
     clearHost(host);
@@ -172,7 +207,7 @@
     task.promise.then(
       () => {
         job.rendering = false;
-        if (renders.get(canvas) === job) buildLayer(host, canvas, job).catch((err) => warn('Textlayer fehlgeschlagen', err));
+        if (renders.get(canvas) === job) layerBauen(host, canvas, job);
       },
       (err) => {
         job.rendering = false;
@@ -184,7 +219,10 @@
   function onImageDrawn(context, image) {
     const canvas = context.canvas;
     const host = canvas.closest(HOST_SELECTOR);
-    if (!host) return;
+    if (!host) {
+      if (image.src.startsWith('blob:') && istBelegGross(canvas)) viewerUnbekannt();
+      return;
+    }
     if (renders.get(canvas)?.rendering) return; // Bild innerhalb einer PDF-Seite, die pdf.js gerade zeichnet
 
     const { a, b } = context.getTransform();
@@ -194,8 +232,19 @@
     watchCanvas(canvas);
     // drawImage ist synchron; der Viewer kann im selben Durchlauf aber noch weitere Aufrufe machen.
     setTimeout(() => {
-      if (renders.get(canvas) === job) buildLayer(host, canvas, job).catch((err) => warn('Textlayer fehlgeschlagen', err));
+      if (renders.get(canvas) === job) layerBauen(host, canvas, job);
     });
+  }
+
+  function layerBauen(host, canvas, job) {
+    buildLayer(host, canvas, job).catch((err) => {
+      if (istAktuell(canvas, job)) melden('textlayer', err);
+    });
+  }
+
+  /** Beim schnellen Blättern gibt der Viewer das Dokument frei; Fehler abgelöster Aufträge bedeuten nichts. */
+  function istAktuell(canvas, job) {
+    return canvas.isConnected && renders.get(canvas) === job;
   }
 
   async function buildLayer(host, canvas, job) {
@@ -234,8 +283,9 @@
       } else {
         status.textContent = 'Texterkennung fehlgeschlagen';
         setTimeout(() => status.remove(), STATUS_ERROR_MS);
+        if (istAktuell(canvas, job)) melden('texterkennung', err);
       }
-      throw err;
+      return;
     }
     status.remove();
     if (renders.get(canvas) !== job) return;
@@ -300,7 +350,7 @@
       const host = canvas.closest(HOST_SELECTOR);
       const job = renders.get(canvas);
       if (!host || !job || !host.querySelector(`:scope > .${LAYER_CLASS}`)) continue;
-      buildLayer(host, canvas, job).catch((err) => warn('Textlayer fehlgeschlagen', err));
+      layerBauen(host, canvas, job);
     }
   });
   const attributeObserver = new MutationObserver((mutations) => {
@@ -351,7 +401,7 @@
         if (!request) return; // nach Zeitüberschreitung verworfen
         ocrRequests.delete(data.id);
         if (data.getrennt) request.reject(new GetrenntError());
-        else if (data.error) request.reject(new Error(`Texterkennung: ${data.error}`));
+        else if (data.error) request.reject(Object.assign(new Error(data.error), { ort: data.ort }));
         else request.resolve(data.lines);
       };
       window.postMessage('belegtext-ocr', location.origin, [port2]);
@@ -646,7 +696,9 @@
   /** Doppelklick und Ziehen kopieren sofort. Den Hinweis zeigt der copy-Handler. */
   function copySelection() {
     if (!normalize(window.getSelection().toString())) return;
-    if (!document.execCommand('copy')) toast('Kopieren nicht möglich – bitte Strg+C verwenden', true);
+    if (document.execCommand('copy')) return;
+    toast('Kopieren nicht möglich – bitte Strg+C verwenden', true);
+    melden('kopieren');
   }
 
   /*
@@ -674,7 +726,7 @@
   let toastTimer;
   /** Warnungen bleiben länger stehen und sind farbig abgesetzt. */
   function toast(message, warning = false) {
-    stylesIn(document).catch((err) => warn('Stylesheet fehlt', err));
+    stylesIn(document).catch((err) => melden('textlayer', err));
     let el = document.querySelector('.belegtext-toast');
     if (!el) {
       el = document.createElement('div');

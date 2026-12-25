@@ -9,7 +9,8 @@
     "messen": "node test/ocr-messung.mjs",
     "ansichten": "node test/ansichten.mjs",
     "formular": "node test/formular.mjs",
-    "stoerungen": "node test/stoerungen.mjs"
+    "stoerungen": "node test/stoerungen.mjs",
+    "fehlerberichte": "node test/fehlerberichte.mjs"
   },
   "devDependencies": {
     "@napi-rs/canvas": "0.1.100",
