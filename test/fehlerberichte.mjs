@@ -6,7 +6,9 @@
  *   - digitaler Beleg            -> kein Bericht
  *   - gescannter Beleg            -> „texterkennung“ mit der Stelle in src/ocr.js
  *   - Seite, die kein Hook sieht  -> „seite-ohne-text“
- *   - Beleg außerhalb des bekannten Viewer-Aufbaus -> „viewer-unbekannt“
+ *   - Beleg außerhalb des bekannten Viewer-Aufbaus -> „viewer-unbekannt“, auch wenn ihn kein Hook sieht
+ *   - KOST-Feld ohne Dojo-Widget im bisherigen Erfassungsformular -> „kost-widget“
+ *   - nicht abgefangener Fehler in den Scripts der isolierten Welt -> „unerwartet“
  * Und einmal im Popup: Es öffnet sich beim ersten Fehler von selbst. Vor der Antwort geht nichts hinaus, „Nein“ löscht, „Ja“ sendet die offenen
  * Berichte, derselbe Fehler geht am selben Tag nicht noch einmal hinaus.
  *
@@ -47,6 +49,9 @@ function ersetzen(datei, alt, neu) {
 writeFileSync(join(erweiterung, 'src/eingriff.js'), 'Tesseract.createWorker = () => Promise.reject();');
 ersetzen('src/ocr.html', '<script src="ocr.js" defer>', '<script src="eingriff.js" defer></script><script src="ocr.js" defer>');
 ersetzen('src/belegtext.js', 'SELBSTPRUEFUNG_MS = 15000', 'SELBSTPRUEFUNG_MS = 1000');
+// Zugriff auf das bisherige Erfassungsformular schon erteilt, wie in formular.mjs.
+ersetzen('manifest.json', '"optional_host_permissions"', '"host_permissions"');
+ersetzen('src/kostenstellen.js', "(() => {\n  'use strict';", "(() => {\n  'use strict';\n  addEventListener('test-absturz', () => { throw new Error('Mandant 12345'); });");
 ersetzen('src/berichte.js', 'https://rasch.finance/api/fehlerbericht', `http://127.0.0.1:${server.address().port}/api/fehlerbericht`);
 
 const context = await chromium.launchPersistentContext(join(ordner, 'profil'), {
@@ -101,12 +106,63 @@ async function stoeren(ansicht) {
   return page;
 }
 
+/** Letzte aufgenommene Fehler, ohne Reihenfolge. */
+const offeneCodes = async () => ((await stand())?.offen ?? []).map(kurz).sort();
+
+/** DATEV benennt den Viewer um und zeichnet auf einem Weg, den kein Hook sieht. */
+async function umgebauterViewer() {
+  for (const ansicht of ANSICHTEN) {
+    await context.route(`${ansicht.origin}/umgebaut`, (route) => route.fulfill({
+      contentType: 'text/html',
+      body: `<div id="viewer"></div><script>
+        const viewer = document.getElementById('viewer');
+        const root = ${ansicht.shadow} ? viewer.attachShadow({ mode: 'open' }) : viewer;
+        root.innerHTML = '<div class="neuer-aufbau"><canvas width="800" height="1000"></canvas></div>';
+        root.querySelector('canvas').getContext('2d').fillRect(0, 0, 400, 300);
+      </script>`,
+    }));
+    const page = await context.newPage();
+    await page.goto(`${ansicht.origin}/umgebaut`);
+    const code = `${ansicht.shadow ? 'neu' : 'bisher'}/viewer-unbekannt`;
+    await bis(code, async () => (await offeneCodes()).includes(code));
+    await page.close();
+  }
+  console.log('ok: umgebauter Viewer in beiden Ansichten erkannt');
+}
+
+/** Bisheriges Erfassungsformular (duo-belegebank) und Seitenpanel der neuen Ansicht. */
+async function erfassungsformular() {
+  await sw.evaluate(async () => {
+    while ((await chrome.scripting.getRegisteredContentScripts()).length < 2) await new Promise((r) => setTimeout(r, 50));
+  });
+  for (const [origin, ansicht] of [['https://duo-belegebank.apps.datev.de', 'bisher'], ['https://duo-belege.apps.datev.de', 'neu']]) {
+    await context.route(`${origin}/formular`, (route) => route.fulfill({ contentType: 'text/html', body: '<input id="field_KOST_1">' }));
+    const page = await context.newPage();
+    await page.goto(`${origin}/formular`);
+    await page.waitForTimeout(500); // Scripts laufen ab document_idle
+    await page.evaluate(() => {
+      document.querySelector('input').dispatchEvent(new CustomEvent('belegtext-kost-wert', { bubbles: true }));
+      window.dispatchEvent(new CustomEvent('test-absturz'));
+    });
+    const codes = ansicht === 'bisher' ? ['bisher/kost-widget', 'bisher/unerwartet'] : ['neu/unerwartet'];
+    await bis(codes.join(', '), async () => { const offen = await offeneCodes(); return codes.every((c) => offen.includes(c)); });
+    await page.close();
+  }
+  const absturz = (await stand()).offen.filter((b) => b.code === 'unerwartet');
+  assert.ok(absturz.every((b) => /^src\/kostenstellen\.js:\d+$/.test(b.ort)));
+  assert.ok(!JSON.stringify(await stand()).includes('12345'));
+  console.log('ok: Fehler im Erfassungsformular beider Ansichten erkannt, ohne Fehlertext');
+}
+
 try {
   const istEigen = (w) => w.url().endsWith('/src/background.js');
   sw = context.serviceWorkers().find(istEigen) ?? await context.waitForEvent('serviceworker', istEigen);
   const popupUrl = new URL('popup.html', sw.url()).href;
   const CODES = ['texterkennung', 'seite-ohne-text', 'viewer-unbekannt'];
   const erwartet = ['neu', 'bisher'].flatMap((a) => CODES.map((c) => `${a}/${c}`)).sort();
+  await umgebauterViewer();
+  await erfassungsformular();
+  await sw.evaluate(() => chrome.storage.local.clear());
 
   for (const ansicht of ANSICHTEN) await viewerAusliefern(context, ansicht);
   for (const ansicht of ANSICHTEN) {

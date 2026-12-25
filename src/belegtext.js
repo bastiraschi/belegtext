@@ -159,13 +159,15 @@
   /*
    * Stille Ausfälle: Ändert DATEV den Viewer, wirft Belegtext keinen Fehler, der Beleg bleibt nur
    * ohne Text. Deshalb regelmäßig nach angezeigten Seiten suchen, die keiner der beiden Hooks
-   * gesehen hat. Gemeldet wird erst, was zwei Prüfungen lang so bleibt, und einmal pro Seitenaufruf.
+   * gesehen hat – im bekannten Aufbau oder, wenn es den auf der Seite nicht mehr gibt, auf jeder
+   * Zeichenfläche in Beleggröße. Gemeldet wird erst, was zwei Prüfungen lang so bleibt, und einmal
+   * pro Seitenaufruf.
    */
   const SELBSTPRUEFUNG_MS = 15000;
-  const BELEG_MIN_BREITE = 400;
+  const BELEG_MIN = 400; // CSS-Pixel, Breite und Höhe; Miniaturen und Symbole sind kleiner
 
   function istBelegGross(canvas) {
-    return canvas.isConnected && canvas.clientWidth >= BELEG_MIN_BREITE;
+    return canvas.isConnected && canvas.clientWidth >= BELEG_MIN && canvas.clientHeight >= BELEG_MIN;
   }
 
   let unbekanntGemeldet = false;
@@ -178,10 +180,13 @@
   let verdaechtig = new Set();
   const selbstpruefung = setInterval(() => {
     if (document.hidden) return;
-    const ohneText = queryAllRoots(`${HOST_SELECTOR} > canvas`).filter((c) => istBelegGross(c) && !renders.has(c)
+    const flaechen = queryAllRoots('canvas');
+    const imAufbau = flaechen.filter((c) => c.closest(HOST_SELECTOR));
+    const ohneText = (imAufbau.length ? imAufbau : flaechen).filter((c) => istBelegGross(c) && !renders.has(c)
       && c.width > 0 && !(c.width === 300 && c.height === 150)); // 300×150: noch nicht gezeichnet
     if (ohneText.some((c) => verdaechtig.has(c))) {
-      melden('seite-ohne-text');
+      if (imAufbau.length) melden('seite-ohne-text');
+      else viewerUnbekannt();
       clearInterval(selbstpruefung);
     }
     verdaechtig = new Set(ohneText);
