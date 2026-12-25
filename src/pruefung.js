@@ -224,5 +224,30 @@ const BelegtextPruefung = (() => {
     return { text: result, notes };
   }
 
-  return { ocrLineWords, checkValues };
+  /* ---------- Suche im Beleg (src/suche.js) ---------- */
+
+  /** Ab so vielen Ziffern gilt eine Eingabe als Nummer oder Betrag, nicht als einzelne Zahl. */
+  const NUMMER_AB_ZIFFERN = 4;
+
+  /**
+   * Suchmuster für eine Eingabe, ohne Groß-/Kleinschreibung. Leerzeichen passen auf beliebig viel
+   * oder keinen Leerraum. In Nummern und Beträgen dürfen im Beleg einzelne Leerzeichen und Punkte
+   * stehen, die in der Eingabe fehlen, und umgekehrt: „DE89370400“ findet „DE89 3704 00“,
+   * „1234,56“ findet „1.234,56“. Bei kurzen Zahlen nicht, sonst träfe „12“ zwei Spalten „1 2“.
+   */
+  function suchmuster(eingabe) {
+    const text = eingabe.trim().replace(/\s+/g, ' ');
+    if (!text) return null;
+    const nummer = (text.match(/\d/g) ?? []).length >= NUMMER_AB_ZIFFERN;
+    const zeichen = nummer ? text.replace(/(?<=\d)\.(?=\d)/g, '') : text;
+    const teile = [...zeichen].map((c) => (c === ' ' ? '\\s*' : c.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')));
+    let muster = teile[0];
+    for (let i = 1; i < teile.length; i++) {
+      const fuge = nummer && /[\p{L}\d]/u.test([...zeichen][i - 1]) && /[\p{L}\d]/u.test([...zeichen][i]);
+      muster += (fuge ? '[\\s.]?' : '') + teile[i];
+    }
+    return new RegExp(muster, 'giu');
+  }
+
+  return { ocrLineWords, checkValues, suchmuster };
 })();

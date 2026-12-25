@@ -246,7 +246,7 @@ async function zugriffAnzeigen() {
   const { erlaubt, registriert } = await chrome.runtime.sendMessage({ ziel: 'kost-zugriff' });
   zugriff.textContent = erlaubt ? 'Zugriff entziehen' : 'Zugriff erlauben';
   zugriffStatus.textContent = !erlaubt
-    ? 'Nicht erteilt. In der bisherigen Ansicht bleibt das Feld frei.'
+    ? 'Nicht erteilt. In der bisherigen Ansicht bleibt das Feld frei, und die Tastenkürzel wirken nur nach einem Klick in den Beleg.'
     : registriert
       ? 'Erteilt und aktiv. Bereits geöffnete DUo-Tabs bitte einmal neu laden.'
       : 'Erteilt, aber nicht aktiv. Bitte Belegtext unter chrome://extensions neu laden.';

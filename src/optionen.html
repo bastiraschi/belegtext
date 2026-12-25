@@ -2,17 +2,47 @@
 <html lang="de">
 <head>
   <meta charset="UTF-8">
-  <title>Belegtext – KOST1/KOST2</title>
+  <title>Belegtext – Einstellungen</title>
   <link rel="stylesheet" href="optionen.css">
+  <script src="einstellungen.js" defer></script>
+  <script src="optionen-ansicht.js" defer></script>
   <script src="optionen.js" defer></script>
 </head>
 <body>
   <header class="head">
     <img src="../icons/icon-32.png" width="24" height="24" alt="">
-    <h1>Belegtext: KOST1 und KOST2 nur aus Ihrer Liste</h1>
+    <h1>Belegtext: Einstellungen</h1>
   </header>
 
   <main>
+    <section id="belegansicht">
+      <h2>Belegansicht</h2>
+      <p class="hinweis">Gilt in beiden Belegansichten sofort, ohne Speichern und ohne Neuladen.</p>
+      <label class="schalter">
+        <input type="checkbox" data-schalter="drehung">
+        <span>Drehung je Beleg merken <small>Ein gedrehter Beleg öffnet sich beim nächsten Mal wieder so. In DUo selbst ändert sich nichts, andere Nutzer sehen ihn wie bisher.</small></span>
+      </label>
+      <p class="drehungen"><button type="button" id="vergessen"></button></p>
+      <label class="schalter">
+        <input type="checkbox" data-schalter="zoom">
+        <span>Zoom merken <small>Jeder Beleg öffnet sich in der Größe, die Sie zuletzt gewählt haben.</small></span>
+      </label>
+      <label class="schalter">
+        <input type="checkbox" data-schalter="tasten">
+        <span>Tastenkürzel <small>Wirken, solange ein Beleg geöffnet ist, auch während Sie im Erfassungsformular tippen (bisherige Ansicht: mit dem Zugriff unten).</small></span>
+      </label>
+      <table class="kuerzel">
+        <tbody>
+          <tr><td><kbd>Strg</kbd> <kbd>F</kbd></td><td>Im geöffneten Beleg suchen, auch in Scans. Noch einmal gedrückt öffnet sich die Suche des Browsers.</td></tr>
+          <tr><td><kbd>Alt</kbd> <kbd>N</kbd> / <kbd>V</kbd></td><td>Nächster / voriger Beleg, ohne zu speichern</td></tr>
+          <tr><td><kbd>Alt</kbd> <kbd>Bild ab</kbd> / <kbd>Bild auf</kbd></td><td>Nächste / vorige Seite</td></tr>
+          <tr><td><kbd>Alt</kbd> <kbd>R</kbd> / <kbd>L</kbd></td><td>Seite nach rechts / links drehen</td></tr>
+          <tr><td><kbd>Alt</kbd> <kbd>+</kbd> / <kbd>−</kbd></td><td>Größer / kleiner</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <h2 class="abschnitt">KOST1 und KOST2 nur aus Ihrer Liste</h2>
     <p class="intro">
       Steht hier eine Liste, zeigt Belegtext im Erfassungsformular von Unternehmen online beim Feld KOST1 bzw. KOST2
       eine Auswahl mit ID und Name. Tippen sucht in der Liste; ins Feld kommt nur ein gewählter Wert. So entstehen keine
@@ -77,9 +107,10 @@
     <section class="ansicht">
       <h2>Bisherige Belegansicht</h2>
       <p>
-        In der neuen Belegansicht wirkt die Auswahl sofort. In der bisherigen Ansicht liegt das Erfassungsformular auf
-        der Adresse <code>duo-belegebank.apps.datev.de</code>; dafür braucht Belegtext einmalig Ihre Zustimmung.
-        Belegtext liest und ändert dort nur die Felder KOST1 und KOST2.
+        In der neuen Belegansicht wirken KOST-Auswahl und Tastenkürzel sofort. In der bisherigen Ansicht liegt das
+        Erfassungsformular auf der Adresse <code>duo-belegebank.apps.datev.de</code>; dafür braucht Belegtext einmalig
+        Ihre Zustimmung. Belegtext liest und ändert dort nur die Felder KOST1 und KOST2 und bedient für
+        <kbd>Alt</kbd> <kbd>N</kbd> / <kbd>V</kbd> die Pfeile zum nächsten und vorigen Beleg.
       </p>
       <p class="aktionen">
         <button type="button" id="zugriff"></button>
@@ -87,7 +118,10 @@
       </p>
     </section>
 
-    <p class="privat">Die Listen bleiben in diesem Browser. Belegtext überträgt sie nicht.</p>
+    <p class="privat">
+      Alles bleibt in diesem Browser, Belegtext überträgt nichts davon. Für gemerkte Drehungen speichert Belegtext nur
+      eine Prüfsumme der gedrehten Seite und den Winkel, keinen Inhalt, keinen Namen und kein Datum.
+    </p>
   </main>
 </body>
 </html>

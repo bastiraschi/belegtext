@@ -17,6 +17,9 @@
  * (src/kostenstellen-seite.js), der den gewählten Wert über DATEVs Dojo-Widget setzt; wird der Zugriff
  * entzogen, entfernt er die Registrierung wieder. In der neuen Ansicht steht das Script im Manifest.
  *
+ * Tastenkürzel reicht er zwischen Erfassungsformular und Viewer der bisherigen Ansicht weiter; die
+ * beiden Frames eines Tabs erreichen sich sonst nicht (src/tasten.js).
+ *
  * Fehlerberichte (nur mit Zustimmung) stehen in src/berichte.js.
  */
 'use strict';
@@ -30,12 +33,12 @@ const OCR_URL = chrome.runtime.getURL('src/ocr.html');
 chrome.runtime.setUninstallURL(`${SITE}/feedback/?v=${VERSION}`);
 
 const BELEGEBANK_ADRESSE = ['https://duo-belegebank.apps.datev.de/*'];
-// Auswahl in der isolierten Welt, dazu der Teil in der Seite, der den Wert über DATEVs Dojo-Widget setzt.
+// Auswahl und Tastenkürzel in der isolierten Welt, dazu der Teil in der Seite, der den Wert über DATEVs Dojo-Widget setzt.
 const BELEGEBANK = [
   {
     id: 'kostenstellen-belegebank',
     matches: BELEGEBANK_ADRESSE,
-    js: ['src/fehler-bruecke.js', 'src/kostenstellen.js'],
+    js: ['src/fehler-bruecke.js', 'src/einstellungen.js', 'src/duo.js', 'src/tasten.js', 'src/kostenstellen.js'],
     css: ['src/kostenstellen.css'],
     allFrames: true,
     runAt: 'document_idle',
@@ -92,6 +95,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 });
 chrome.permissions.onAdded.addListener(belegebankAbgleichen);
 chrome.permissions.onRemoved.addListener(belegebankAbgleichen);
+
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message.ziel !== 'taste' || !sender.tab) return false;
+  chrome.tabs.sendMessage(sender.tab.id, { ziel: 'taste', aktion: message.aktion });
+  chrome.permissions.contains({ origins: BELEGEBANK_ADRESSE }).then((formularErlaubt) => sendResponse({ formularErlaubt }));
+  return true;
+});
 
 /** Es darf nur ein Offscreen-Dokument geben; gleichzeitige Aufträge warten auf dasselbe. */
 let offscreenBereit = null;

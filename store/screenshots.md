@@ -20,4 +20,9 @@ Chrome verlangt mindestens einen, besser drei bis fünf Screenshots in **1280×8
 6. **KOST-Auswahl:** In den Optionen eine Musterliste (z. B. 100 Verwaltung, 200 Vertrieb, 4711 Werkstatt) hinterlegen, im Erfassungsformular eines Musterbelegs das Feld KOST1 anklicken und „Wer“ tippen: Auswahl mit „4711 Werkstatt“ sichtbar. Nicht speichern.
 5. **Feedback:** Belegtext-Symbol angeheftet, Popup geöffnet („Wie läuft es mit Belegtext?“ mit den drei Kategorien), daneben die Musterrechnung. Unten im Popup steht seit 1.5.0 der Schalter „Fehler automatisch an rasch.finance melden“; ältere Bilder neu aufnehmen.
 
+7. **Suche:** Gescannte Musterrechnung, Strg+F, „04711“ eingegeben: Suchleiste oben rechts mit „1 von 3“, Treffer farbig hinterlegt.
+8. **Tastenkürzel und Merken:** Optionsseite, oberer Teil „Belegansicht“ mit den drei Schaltern und der Liste der Tastenkürzel.
+
+Chrome nimmt höchstens fünf Bilder. Auswahl ab 1.6.0: 1 (Doppelklick), 3 (Scan), 7 (Suche), 2 (Markieren), 8 (Tastenkürzel), alle in der neuen Belegansicht.
+
 Optional ein kurzes GIF (5–10 Sekunden) von Motiv 1 für Community-Beiträge. Die Projektseite braucht keins: Sie zeigt eine nachgebaute, interaktive Vorschau mit dem Musterbeleg.

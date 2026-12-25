@@ -2,7 +2,7 @@
  * Belegtext – Popup am Erweiterungssymbol.
  *
  * Öffnet das Feedbackformular oder die Anleitung auf rasch.finance in einem neuen Tab, außerdem
- * die Optionen (KOST1/KOST2-Listen). Übergeben werden dabei nur Versionsnummer und gewählte
+ * die Optionen. Übergeben werden dabei nur Versionsnummer und gewählte
  * Kategorie.
  *
  * Außerdem fragt es nach dem ersten Fehler, ob Belegtext Fehler automatisch melden darf, wenn die

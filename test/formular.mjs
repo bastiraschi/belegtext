@@ -19,17 +19,16 @@
  * Freitext-Schalter wirkt.
  *
  * Die bisherige Ansicht braucht in der Erweiterung den optionalen Zugriff auf duo-belegebank, den
- * der Nutzer in den Optionen per Chrome-Abfrage erteilt. Die lässt sich headless nicht bestätigen;
- * der Test lädt deshalb eine Kopie der Erweiterung, in der dieser Zugriff schon im Manifest steht.
- * src/background.js registriert das Script dann wie nach der Zustimmung.
+ * der Nutzer in den Optionen per Chrome-Abfrage erteilt; siehe test/erweiterung.mjs.
  *
  * Aufruf: npm run formular
  */
 import { chromium } from 'playwright';
-import { cpSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { mitZugriff } from './erweiterung.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -128,14 +127,7 @@ const ANSICHTEN = [
 const KOST1 = '100;Verwaltung\n200\tVertrieb\n4711,Werkstatt';
 const KOST2 = 'A1;Projekt Alpha\nB 2;Projekt Beta mit Leerzeichen';
 
-// Kopie der Erweiterung mit bereits erteiltem Zugriff auf duo-belegebank.
-const kopie = mkdtempSync(join(tmpdir(), 'belegtext-erw-'));
-for (const teil of ['manifest.json', 'src', 'vendor', 'icons']) cpSync(join(root, teil), join(kopie, teil), { recursive: true });
-const manifest = JSON.parse(readFileSync(join(kopie, 'manifest.json'), 'utf8'));
-manifest.host_permissions = manifest.optional_host_permissions;
-delete manifest.optional_host_permissions;
-writeFileSync(join(kopie, 'manifest.json'), JSON.stringify(manifest, null, 2));
-
+const { ordner: kopie, aufraeumen } = mitZugriff();
 const profil = mkdtempSync(join(tmpdir(), 'belegtext-'));
 const context = await chromium.launchPersistentContext(profil, {
   channel: 'chromium',
@@ -369,7 +361,7 @@ try {
 } finally {
   await context.close();
   rmSync(profil, { recursive: true, force: true });
-  rmSync(kopie, { recursive: true, force: true });
+  aufraeumen();
 }
 
 if (fehler) {
