@@ -6,6 +6,8 @@
  * 2. Texterkennung: belegtext.js schickt einen MessagePort; darüber kommen Seitenbilder
  *    ({ id, bitmap }). Die Brücke reicht sie als PNG an den Service Worker weiter, der sie im
  *    Offscreen-Dokument erkennen lässt, und gibt die Zeilen zurück. Kein Frame in der Seite.
+ *    Aktualisiert Chrome die Erweiterung bei offenem Tab, ist diese Brücke bis zum Neuladen der
+ *    Seite von ihr getrennt (chrome.runtime.id fehlt); das meldet sie als { id, getrennt: true }.
  */
 'use strict';
 
@@ -19,7 +21,7 @@ window.addEventListener('message', (event) => {
       const antwort = await chrome.runtime.sendMessage({ ziel: 'hintergrund', bild: await alsPng(bitmap) });
       port.postMessage(antwort.error ? { id, error: antwort.error } : { id, lines: antwort.lines });
     } catch (err) {
-      port.postMessage({ id, error: String(err?.message ?? err) });
+      port.postMessage(chrome.runtime?.id ? { id, error: String(err?.message ?? err) } : { id, getrennt: true });
     }
   };
 });

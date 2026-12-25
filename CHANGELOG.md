@@ -1,5 +1,13 @@
 # Änderungen
 
+## 1.4.2 – 2026-12-22
+
+- „Texterkennung fehlgeschlagen“ bleibt nicht mehr dauerhaft bestehen: Startete Tesseract einmal nicht oder blieb es beim Erkennen hängen, scheiterten bisher auch alle folgenden Scans und Seitenbilder. Belegtext beendet den gescheiterten Worker jetzt und wiederholt die Seite einmal mit einem neuen
+- Aktualisiert Chrome die Erweiterung, während ein DUo-Tab offen ist, kann dieser Tab bis zum Neuladen keinen Text mehr erkennen. Statt „Texterkennung fehlgeschlagen“ steht dort jetzt „Belegtext wurde aktualisiert – bitte Seite neu laden (F5)“
+- Neue Belegansicht: Wer nach dem Laden der Belegliste länger als 30 Sekunden wartete, bis er den ersten Beleg öffnete, bekam bis zum Neuladen auf keinem PDF-Beleg Text. Belegtext wartet jetzt ohne Zeitlimit auf den ersten Beleg
+- Gilt für beide Belegansichten; keine neue Berechtigung
+- Neuer Test `npm run stoerungen`: Tesseract startet nicht, hängt, scheitert dauerhaft, Erweiterung wird bei offenem Tab neu geladen, erster Beleg erst nach 35 Sekunden – je in beiden Ansichten
+
 ## 1.4.1 – 2026-12-15
 
 - Keine CDN-Adressen mehr im Paket: Tesseract.js enthält als Standard für Worker, Engine und Sprachmodell Adressen auf cdn.jsdelivr.net. Belegtext hat sie nie benutzt (alle Pfade zeigen auf `vendor/`), der Chrome Web Store hat 1.4.0 deshalb aber als „extern gehosteten Code“ abgelehnt. `scripts/vendor-tesseract.mjs` erzeugt `vendor/tesseract.min.js` und `vendor/worker.min.js` jetzt aus dem npm-Paket mit leeren Standardwerten; `scripts/build.sh` bricht ab, sobald eine fremde Adresse im Code steht. Funktion unverändert
