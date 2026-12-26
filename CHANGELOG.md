@@ -1,6 +1,6 @@
 # Änderungen
 
-## 1.6.0 – 2026-12-25
+## 1.6.0 – 2026-12-26
 
 - Drehung merken: Ein Beleg, den man in DUo gedreht hat, öffnet sich beim nächsten Mal wieder so, je Seite. Gemerkt wird nur im eigenen Browser, am Beleg in DUo ändert sich nichts. Gespeichert werden eine Prüfsumme der Seite und der Winkel, kein Inhalt, kein Name und kein Datum; in den Optionen löschbar
 - Zoom merken: Jeder Beleg öffnet sich in der zuletzt gewählten Größe
